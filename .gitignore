@@ -8,3 +8,4 @@ playwright-report/
 public/maplibre/
 next-env.d.ts
 *.tsbuildinfo
+.DS_Store

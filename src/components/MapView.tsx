@@ -95,6 +95,7 @@ export default function MapView({ styleUrl, dark, leads, selected, area, onSelec
   const data = useRef<Data>({ leads, selected, area, dark });
   const select = useRef(onSelect);
   const style = useRef(styleUrl);
+  const fitted = useRef(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -142,7 +143,9 @@ export default function MapView({ styleUrl, dark, leads, selected, area, onSelec
       map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
     }
     // Положение карты в атрибутах: для сквозных тестов.
+    map.on('movestart', () => container.current?.setAttribute('data-moving', 'true'));
     map.on('moveend', () => {
+      container.current?.setAttribute('data-moving', 'false');
       const { lng, lat } = map.getCenter();
       container.current?.setAttribute('data-center', `${lat.toFixed(5)},${lng.toFixed(5)}`);
       container.current?.setAttribute('data-zoom', map.getZoom().toFixed(1));
@@ -177,7 +180,10 @@ export default function MapView({ styleUrl, dark, leads, selected, area, onSelec
     if (!map || !next) return;
     (map.getSource('area') as maplibregl.GeoJSONSource | undefined)?.setData(outline(next));
     // Область «на карте» уже на экране: не двигаем.
-    if (next.kind !== 'bbox') map.fitBounds(next.bbox, { padding: 32, duration: 600 });
+    if (next.kind === 'bbox') return;
+    // Первый подгон без анимации: иначе щелчок сразу после загрузки обрывает его на полпути.
+    map.fitBounds(next.bbox, { padding: 32, duration: fitted.current ? 600 : 0 });
+    fitted.current = true;
   }, [areaKey]);
 
   const selectedKey = selected?.id;

@@ -6,11 +6,14 @@ import { expect, test } from './fixtures.ts';
 const rows = (page: Page) => page.locator('button[data-lead]');
 const card = (page: Page) => page.locator('article.card');
 const map = (page: Page) => page.getByRole('region', { name: 'Карта бизнесов' });
+/** Карта закончила движение: щелчок по масштабу во время анимации обрывает её. */
+const settled = (page: Page) => expect(map(page)).toHaveAttribute('data-moving', 'false');
 
 async function open(page: Page) {
   await page.goto('/');
   await expect(rows(page).first()).toBeVisible();
   await expect(map(page).locator('canvas')).toBeVisible();
+  await settled(page);
 }
 
 async function search(page: Page, query: string) {
@@ -78,11 +81,12 @@ test('«Искать в этой области» берёт то, что на �
   const count = page.locator('.count span');
   const whole = await count.textContent();
   const zoomIn = page.getByRole('button', { name: 'Приблизить' });
-  const zoom = () => map(page).getAttribute('data-zoom').then(Number);
+  const zoom = async () => Number(await map(page).getAttribute('data-zoom'));
   for (let i = 0; i < 2; i++) {
     const before = await zoom();
     await zoomIn.click();
-    await expect.poll(zoom).toBeGreaterThan(before + 0.9);
+    await settled(page);
+    expect(await zoom()).toBeCloseTo(before + 1, 0);
   }
   await page.getByRole('button', { name: 'Искать в этой области' }).click();
   await expect(count).not.toHaveText(whole!);
