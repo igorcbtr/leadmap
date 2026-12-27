@@ -130,7 +130,8 @@ test.describe('телефон 375 px', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(375);
     expect(await overflow()).toBeLessThanOrEqual(0);
     await card(page).getByRole('button', { name: 'Закрыть карточку' }).tap();
-    await page.getByRole('button', { name: 'Список' }).tap();
-    await expect(rows(page).first()).toBeVisible();
+    // Поиск по области с вкладки карты возвращает к списку, где видны ход и результат.
+    await page.getByRole('button', { name: 'Искать в этой области' }).tap();
+    await expect(page.getByRole('button', { name: 'Список' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -77,6 +77,8 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
       setSelectedId(null);
       setNotice('');
       setFilters((f) => ({ ...f, category: '', text: '' }));
+      // На телефоне прогресс и результат видны на вкладке списка.
+      setView('list');
       void run(target);
     },
     [run],
@@ -238,7 +240,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
               <>
                 <p className="count">
                   <strong title={snapshot.area.name}>{snapshot.area.name.split(',')[0]}</strong>
-                  <span role="status">{ru.results.shown(filtered.length, all.length)}</span>
+                  {(all.length > 0 || !busy) && <span role="status">{ru.results.shown(filtered.length, all.length)}</span>}
                 </p>
                 {when && (
                   <p className="muted small">
