@@ -51,6 +51,8 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
   const [notice, setNotice] = useState('');
   const [visible, setVisible] = useState<string[]>([]);
   const returnFocus = useRef<string | null>(null);
+  // Момент последней проверки: проверенное за последний час повторно не берётся.
+  const [now, setNow] = useState(() => Date.now());
 
   // В демо сразу есть что посмотреть.
   useEffect(() => {
@@ -125,23 +127,25 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
     return result.checked;
   }
 
+  // По списку начиная с первой видимой строки: у самих видимых часто проверять нечего.
   const checkableIds = useMemo(() => {
-    const shown = new Set(visible);
-    return filtered
-      .filter((l) => shown.has(l.id))
-      .filter((l) => {
-        const t = siteTargets(l);
-        return t.own.length || t.emailDomains.length;
-      })
-      .slice(0, CHECK_LIMIT)
-      .map((l) => l.id);
-  }, [filtered, visible]);
+    const from = Math.max(0, filtered.findIndex((l) => l.id === visible[0]));
+    const recent = new Date(now - 3600_000).toISOString();
+    const ids: string[] = [];
+    for (let i = from; i < filtered.length && ids.length < CHECK_LIMIT; i++) {
+      const lead = filtered[i];
+      const t = siteTargets(lead);
+      if ((t.own.length || t.emailDomains.length) && !(lead.checkedAt && lead.checkedAt > recent)) ids.push(lead.id);
+    }
+    return ids;
+  }, [filtered, visible, now]);
 
   async function checkVisible() {
     setChecking(true);
     setNotice('');
     try {
       setNotice(ru.results.checked(await check(checkableIds)));
+      setNow(Date.now());
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
@@ -219,6 +223,11 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
                   {ru.phase.cancel}
                 </button>
               </div>
+            )}
+            {snapshot?.phase === 'cancelled' && (
+              <p className="muted" role="status">
+                {ru.phase.cancelled}
+              </p>
             )}
             {search.error && (
               <p className="error" role="alert">

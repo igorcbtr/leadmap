@@ -85,12 +85,13 @@ export function classify(place: Place, checks: WebsiteCheck[] = [], mark: Mark |
     const results = [`https://${domain}/`, `http://${domain}/`].map((url) => checkVerdict(checksFor(url)));
     const alive = results.find((r) => r.verdict === 'alive');
     if (alive) return { status: 'HAS_SITE', evidence: [{ code: 'emailSiteAlive', params: { host: domain }, at: alive.at }] };
-    const dead = results.find((r) => r.verdict === 'broken' || r.verdict === 'failed_once');
+    const tried = results.find((r) => r.verdict === 'unverified');
+    // Если хоть один из адресов домена «не удалось проверить», о домене ничего не известно.
+    const dead = tried ? undefined : results.find((r) => r.verdict === 'broken' || r.verdict === 'failed_once');
     if (dead) {
       evidence.push({ code: 'emailSiteDead', params: { host: domain }, at: dead.at });
     } else {
       emailUnknown = true;
-      const tried = results.find((r) => r.verdict === 'unverified');
       evidence.push({ code: tried ? 'emailSiteUnverified' : 'emailDomain', params: { host: domain }, at: tried?.at });
     }
   }

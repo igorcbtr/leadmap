@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ru } from '@/lib/i18n/ru.ts';
 import type { Area, BBox, Lead, SearchSnapshot } from '@/lib/types.ts';
 import { api } from './api.ts';
 
@@ -59,7 +58,6 @@ export function useSearch() {
   const cancel = useCallback(async () => {
     controller.current?.abort();
     setStarting(false);
-    setError(ru.phase.cancelled);
     if (snapshot) {
       setSnapshot({ ...snapshot, phase: 'cancelled' });
       await api(`/api/search/${snapshot.id}`, { method: 'DELETE' }).catch(() => {});

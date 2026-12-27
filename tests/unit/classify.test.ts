@@ -54,6 +54,7 @@ describe('classify', () => {
     expect(classify(p, [check(url, 'ok', 1)]).status).toBe('HAS_SITE');
     expect(classify(p, [check(url, 'dns_fail', 1), check('http://aurora.example/', 'dns_fail', 1)]).status).toBe('LIKELY_NO_SITE');
     expect(classify(p, [check(url, 'unverified', 1)]).status).toBe('UNKNOWN');
+    expect(classify(p, [check(url, 'refused', 1), check('http://aurora.example/', 'unverified', 1)]).status).toBe('UNKNOWN');
   });
   it('SITE_BROKEN только после двух отказов с разницей не меньше суток', () => {
     expect(classify(site, [check(url, 'dns_fail', 1)]).status).toBe('HAS_SITE');

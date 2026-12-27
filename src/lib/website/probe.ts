@@ -24,6 +24,17 @@ export function judge(response: SafeResponse): { outcome: ProbeOutcome; detail: 
 export function createProber(options: SafeFetchOptions) {
   const hosts = new Map<string, ReturnType<typeof createQueue>>();
 
+  /**
+   * Отказ по https ещё не поломка: сайт может работать только по http (а в источнике адрес часто записан
+   * без схемы). Результат записывается на исходный адрес.
+   */
+  async function probeSite(url: string): Promise<WebsiteCheck> {
+    const check = await probe(url);
+    if (check.outcome !== 'refused' || !url.startsWith('https:')) return check;
+    const plain = await probe(url.replace(/^https:/, 'http:'));
+    return plain.outcome === 'refused' || plain.outcome === 'dns_fail' ? check : { ...plain, url };
+  }
+
   function probe(url: string): Promise<WebsiteCheck> {
     const host = hostOf(url);
     let queue = hosts.get(host);
@@ -47,7 +58,7 @@ export function createProber(options: SafeFetchOptions) {
   async function probePlace(place: Place): Promise<WebsiteCheck[]> {
     const targets = siteTargets(place);
     const checks: WebsiteCheck[] = [];
-    for (const url of targets.own.slice(0, MAX_URLS_PER_PLACE)) checks.push(await probe(url));
+    for (const url of targets.own.slice(0, MAX_URLS_PER_PLACE)) checks.push(await probeSite(url));
     if (targets.own.length) return checks;
     for (const domain of targets.emailDomains.slice(0, MAX_URLS_PER_PLACE)) {
       const secure = await probe(`https://${domain}/`);
@@ -57,5 +68,5 @@ export function createProber(options: SafeFetchOptions) {
     return checks;
   }
 
-  return { probe, probePlace };
+  return { probe, probeSite, probePlace };
 }

@@ -69,9 +69,9 @@ export const ru = {
     fetched: (when: string) => `Загружено ${when}`,
     release: (release: string) => `выпуск Overture ${release}`,
     refresh: 'Обновить',
-    checkVisible: (n: number) => `Проверить сайты (${n})`,
+    checkVisible: (n: number) => `Проверить сайты по списку (${n})`,
     checking: 'Проверяю сайты…',
-    checked: (n: number) => (n ? `Проверено: ${businesses(n)}.` : 'У видимых бизнесов нечего проверять.'),
+    checked: (n: number) => (n ? `Проверено: ${businesses(n)}.` : 'Проверять нечего.'),
     osmOk: (matched: number, added: number) =>
       `OpenStreetMap: совпало ${matched.toLocaleString('ru-RU')}, добавлено ${added.toLocaleString('ru-RU')}.`,
     osmPartial: (reason: string) => `Сверка с OpenStreetMap неполная: ${reason}`,
