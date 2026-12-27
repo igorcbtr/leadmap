@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest';
+import { openDatabase } from '@/lib/db/index.ts';
+import { createRepo } from '@/lib/db/repo.ts';
+import { createNominatim, GeocoderUnavailable, toArea } from '@/lib/geocode/nominatim.ts';
+import { bboxAreaKm2, inGeometry, splitBBox } from '@/lib/geo.ts';
+import { createOsmSource, elementToPlace, overpassQuery } from '@/lib/sources/osm.ts';
+import { overtureSql, parseReleases, rowToPlace } from '@/lib/sources/overture.ts';
+
+const repo = () => createRepo(openDatabase(':memory:'));
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const result = {
+  osm_type: 'relation', osm_id: 1, lat: '47.0', lon: '28.8', display_name: 'Кишинэу', addresstype: 'city',
+  boundingbox: ['46.9', '47.1', '28.7', '29.0'] as [string, string, string, string],
+};
+
+describe('геометрия', () => {
+  const square = { type: 'Polygon' as const, coordinates: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]] };
+  it('внутри, снаружи и в дыре', () => {
+    expect([inGeometry(1, 1, square), inGeometry(11, 1, square), inGeometry(5, 5, square)]).toEqual([true, false, false]);
+  });
+  it('участки покрывают прямоугольник и не больше предела', () => {
+    const tiles = splitBBox([28.7, 46.9, 29.0, 47.1], 160);
+    expect(tiles.length).toBeGreaterThan(1);
+    for (const tile of tiles) expect(bboxAreaKm2(tile)).toBeLessThanOrEqual(161);
+  });
+});
+
+describe('Nominatim', () => {
+  it('кэширует ответ и шлёт свой User-Agent', async () => {
+    const fetchImpl = vi.fn(async () => json([result]));
+    const geocoder = createNominatim({ url: 'https://n.test', userAgent: 'LeadMap/0.1', repo: repo(), fetchImpl, intervalMs: 0 });
+    await geocoder.search('Кишинёв');
+    const again = await geocoder.search('  кишинёв ');
+    expect(again[0].bbox).toEqual([28.7, 46.9, 29.0, 47.1]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(url.searchParams.get('accept-language')).toBe('ru');
+    expect((init.headers as Record<string, string>)['User-Agent']).toBe('LeadMap/0.1');
+  });
+  it('не чаще одного запроса за интервал, даже параллельно', async () => {
+    const times: number[] = [];
+    const fetchImpl = vi.fn(async () => (times.push(Date.now()), json([])));
+    const geocoder = createNominatim({ url: 'https://n.test', userAgent: 'x', repo: repo(), fetchImpl, intervalMs: 120 });
+    await Promise.all(['aa', 'bb', 'cc'].map((q) => geocoder.search(q)));
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(110);
+    expect(times[2] - times[1]).toBeGreaterThanOrEqual(110);
+  });
+  it('по умолчанию интервал не меньше секунды', async () => {
+    const { NOMINATIM_INTERVAL_MS } = await import('@/lib/geocode/nominatim.ts');
+    expect(NOMINATIM_INTERVAL_MS).toBeGreaterThanOrEqual(1000);
+  });
+  it('сбой сервера даёт понятную ошибку и не кэшируется', async () => {
+    const fetchImpl = vi.fn(async () => json({}, 503));
+    const geocoder = createNominatim({ url: 'https://n.test', userAgent: 'x', repo: repo(), fetchImpl, intervalMs: 0 });
+    await expect(geocoder.search('aa')).rejects.toBeInstanceOf(GeocoderUnavailable);
+    await expect(geocoder.search('aa')).rejects.toBeInstanceOf(GeocoderUnavailable);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+  it('дом расширяется до окрестности', () => {
+    const area = toArea({ ...result, boundingbox: ['47.0', '47.0001', '28.8', '28.8001'] });
+    expect(area.geometry).toBeNull();
+    expect(bboxAreaKm2(area.bbox)).toBeCloseTo(0.64, 1);
+  });
+});
+
+describe('Overture', () => {
+  it('берёт выпуски из списка', () => {
+    const xml = '<CommonPrefixes><Prefix>release/2026-12-16.0/</Prefix></CommonPrefixes><Prefix>release/2026-11-18.0/</Prefix><Prefix>release/</Prefix>';
+    expect(parseReleases(xml).at(-1)).toBe('2026-12-16.0');
+  });
+  it('не подставляет в запрос ничего, кроме чисел и номера выпуска', () => {
+    expect(() => overtureSql([1, 2, 3, 4], "x'; DROP", 0.6)).toThrow();
+    expect(() => overtureSql([Number.NaN, 2, 3, 4], '2026-12-16.0', 0.6)).toThrow();
+    expect(overtureSql([1, 2, 3, 4], '2026-12-16.0', 0.6)).toContain('confidence >= 0.6');
+  });
+  it('разбирает строку с источниками полей', () => {
+    const p = rowToPlace({
+      id: 'x', name: 'Aurora', common_names: null, confidence: 0.8, websites: null, socials: null, emails: null, phones: ['+1'],
+      brand: null, addresses: [{ freeform: 'Str. 1', postcode: '<<not-applicable>>' }], operating_status: null,
+      basic_category: null, category: 'spa', category_group: 'lifestyle_services', lon: 1, lat: 2,
+      sources: [{ property: '', dataset: 'meta' }, { property: '/properties/phones', dataset: 'Foursquare' }],
+    });
+    expect(p).toMatchObject({ phones: [{ value: '+1', source: 'Overture (Foursquare)' }], address: { street: 'Str. 1', postcode: null } });
+  });
+});
+
+describe('OSM', () => {
+  it('разбирает элемент', () => {
+    const p = elementToPlace({ type: 'way', id: 5, center: { lat: 1, lon: 2 }, tags: { name: 'Зуб', 'name:ro': 'Dinte', amenity: 'dentist', 'contact:instagram': '@zub', phone: '1;2' } });
+    expect(p).toMatchObject({ id: 'osm:w5', category: 'dental_clinic', altNames: ['Dinte'], sources: ['OSM'] });
+    expect(p!.socials[0].value).toBe('https://instagram.com/zub');
+    expect(p!.phones).toHaveLength(2);
+  });
+  it('запрос просит только теги и центр, порядок координат юг-запад-север-восток', () => {
+    expect(overpassQuery(['["shop"]'], [1, 2, 3, 4])).toContain('nwr["shop"]["name"](2.00000,1.00000,4.00000,3.00000);');
+  });
+
+  const bbox = [28.8, 47, 28.82, 47.02] as [number, number, number, number];
+  const element = { type: 'node', id: 1, lat: 47, lon: 28.8, tags: { name: 'A', shop: 'bakery' } };
+  const source = (fetchImpl: typeof fetch, r = repo()) =>
+    createOsmSource({ url: 'https://o.test', userAgent: 'x', repo: r, fetchImpl, intervalMs: 0, retryMs: 1 });
+
+  it('POST, по одному запросу одновременно, повторный вызов из кэша', async () => {
+    let active = 0;
+    let max = 0;
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      expect(init?.method).toBe('POST');
+      max = Math.max(max, ++active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active--;
+      return json({ elements: [element] });
+    });
+    const osm = source(fetchImpl as typeof fetch);
+    const signal = new AbortController().signal;
+    expect(await osm(bbox, signal)).toMatchObject({ failed: 0, total: 4 });
+    await osm(bbox, signal);
+    expect([fetchImpl.mock.calls.length, max]).toEqual([4, 1]);
+  });
+  it('занятый сервер: повтор, остановка после двух отказов подряд и память об отказе', async () => {
+    const fetchImpl = vi.fn(async () => json({}, 504));
+    const osm = source(fetchImpl as unknown as typeof fetch);
+    const signal = new AbortController().signal;
+    expect(await osm(bbox, signal)).toMatchObject({ failed: 4, total: 4, reason: 'busy', places: [] });
+    // Два участка по две попытки, дальше сервер не беспокоим.
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    await osm(bbox, signal);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    await osm(bbox, signal, true);
+    expect(fetchImpl).toHaveBeenCalledTimes(8);
+  });
+  it('ответ 200 с remark об ошибке не кэшируется как полный', async () => {
+    const fetchImpl = vi.fn(async () => json({ elements: [], remark: 'runtime error: Query timed out' }));
+    const osm = source(fetchImpl as unknown as typeof fetch);
+    expect((await osm(bbox, new AbortController().signal)).failed).toBe(4);
+  });
+});

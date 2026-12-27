@@ -89,7 +89,7 @@ export function tokenSimilarity(a: string[], b: string[]): number {
   const joinedA = a.join('');
   const joinedB = b.join('');
   if (joinedA === joinedB) return 1;
-  const [small, big] = a.length <= b.length ? [a, b] : [b, a];
+  const [small, big] = joinedA.length <= joinedB.length ? [a, b] : [b, a];
   // Короткое название целиком внутри длинного: все его слова есть в нём или с него начинается длинное.
   const short = small.join('');
   const contained =

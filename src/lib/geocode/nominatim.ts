@@ -82,7 +82,8 @@ export function createNominatim(options: {
           } catch (error) {
             throw new GeocoderUnavailable(String(error));
           }
-          const areas = results.map(toArea);
+          // Одинаковые по названию варианты неразличимы в списке выбора: оставляем первый.
+          const areas = [...new Map(results.map(toArea).reverse().map((area) => [area.name, area])).values()].reverse();
           options.repo.saveAreas(areas);
           options.repo.setCache(key, areas);
           return areas;
