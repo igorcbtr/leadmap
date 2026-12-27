@@ -73,6 +73,21 @@ test('клик в списке ведёт к точке и открывает к
   await expect(row).toHaveAttribute('aria-current', 'true');
 });
 
+test('«Искать в этой области» берёт то, что на экране', async ({ page }) => {
+  await open(page);
+  const count = page.locator('.count span');
+  const whole = await count.textContent();
+  const zoomIn = page.getByRole('button', { name: 'Приблизить' });
+  const zoom = () => map(page).getAttribute('data-zoom').then(Number);
+  for (let i = 0; i < 2; i++) {
+    const before = await zoom();
+    await zoomIn.click();
+    await expect.poll(zoom).toBeGreaterThan(before + 0.9);
+  }
+  await page.getByRole('button', { name: 'Искать в этой области' }).click();
+  await expect(count).not.toHaveText(whole!);
+});
+
 test('отметка сохраняется в браузере', async ({ page }) => {
   await open(page);
   await page.getByRole('searchbox').fill('Барбершоп');

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { GeocoderUnavailable } from '@/lib/geocode/nominatim.ts';
+import { isGeocoderUnavailable } from '@/lib/geocode/nominatim.ts';
 import { ru } from '@/lib/i18n/ru.ts';
 import { app } from '@/lib/server/app.ts';
 import { fail, route } from '@/lib/server/http.ts';
@@ -15,7 +15,7 @@ export const POST = route(
     try {
       return NextResponse.json({ areas: await app().geocoder.search(query) });
     } catch (error) {
-      if (error instanceof GeocoderUnavailable) return fail(503, ru.errors.geocoderBusy);
+      if (isGeocoderUnavailable(error)) return fail(503, ru.errors.geocoderBusy);
       throw error;
     }
   },

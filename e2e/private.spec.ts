@@ -22,6 +22,17 @@ test('первый пароль, вход, выход и ограничение 
   expect([cookie.httpOnly, cookie.sameSite]).toEqual([true, 'Strict']);
   expect((await request.post('/api/auth/setup', { data: { password: 'another-password' } })).status()).toBe(409);
 
+  // Ошибки источников доходят до пользователя понятными словами.
+  await page.getByRole('textbox', { name: 'Город, район или адрес' }).fill('Кишинёв');
+  await page.getByRole('button', { name: 'Найти' }).click();
+  await expect(page.getByText('Сервис поиска мест занят или недоступен.')).toBeVisible();
+  const tooLarge = await page.evaluate(async () => {
+    const response = await fetch('/api/search', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"bbox":[20,40,30,50]}' });
+    return { status: response.status, body: await response.text() };
+  });
+  expect(tooLarge.status).toBe(422);
+  expect(tooLarge.body).toMatch(/км/);
+
   await page.getByRole('button', { name: 'Выйти' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Пароль').fill(PASSWORD);

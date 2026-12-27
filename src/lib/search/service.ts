@@ -26,9 +26,13 @@ export class AreaTooLarge extends Error {
   readonly km2: number;
   constructor(km2: number) {
     super('area too large');
+    this.name = 'AreaTooLarge';
     this.km2 = km2;
   }
 }
+
+/** По имени, а не instanceof: в сборке Next служба и маршрут могут получить разные копии класса. */
+export const isAreaTooLarge = (error: unknown): error is AreaTooLarge => error instanceof Error && error.name === 'AreaTooLarge';
 
 interface Job {
   snapshot: Omit<SearchSnapshot, 'elapsedMs' | 'total' | 'leads'>;

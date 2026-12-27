@@ -106,6 +106,8 @@ export default function MapView({ styleUrl, dark, leads, selected, area, onSelec
     try {
       maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
       map = new maplibregl.Map({
+      // Подписи кнопок для чтения с экрана.
+      locale: { 'NavigationControl.ZoomIn': 'Приблизить', 'NavigationControl.ZoomOut': 'Отдалить', 'Map.Title': 'Карта' },
         container: container.current!,
         style: style.current,
         center: [28.83, 47.02],

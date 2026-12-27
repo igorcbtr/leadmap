@@ -23,5 +23,6 @@ export default defineConfig({
     { name: 'demo', testMatch: 'demo.spec.ts', use: { baseURL: 'http://127.0.0.1:3101' } },
     { name: 'private', testMatch: 'private.spec.ts', use: { baseURL: 'http://127.0.0.1:3102' } },
   ],
-  webServer: [server(3101, { APP_MODE: 'demo' }), server(3102, { APP_MODE: 'private', DATA_DIR: dataDir })],
+  // Геокодер личного режима направлен в закрытый порт: тесты никуда не ходят.
+  webServer: [server(3101, { APP_MODE: 'demo' }), server(3102, { APP_MODE: 'private', DATA_DIR: dataDir, NOMINATIM_URL: 'http://127.0.0.1:9', OSM_ENABLED: 'false' })],
 });

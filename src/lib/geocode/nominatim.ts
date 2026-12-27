@@ -39,7 +39,12 @@ export function toArea(r: NominatimResult): Area {
   return { id: `${r.osm_type}/${r.osm_id}`, name: r.display_name, kind: r.addresstype ?? r.type ?? '', bbox, geometry };
 }
 
-export class GeocoderUnavailable extends Error {}
+export class GeocoderUnavailable extends Error {
+  override name = 'GeocoderUnavailable';
+}
+
+/** По имени, а не instanceof: в сборке Next служба и маршрут могут получить разные копии класса. */
+export const isGeocoderUnavailable = (error: unknown): boolean => error instanceof Error && error.name === 'GeocoderUnavailable';
 
 export function createNominatim(options: {
   url: string;
