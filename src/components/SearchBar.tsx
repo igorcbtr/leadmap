@@ -1,0 +1,88 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { ru } from '@/lib/i18n/ru.ts';
+import type { Area } from '@/lib/types.ts';
+import { api } from './api.ts';
+
+/** Поиск места только по нажатию «Найти»: подсказок при наборе нет, этого требуют правила Nominatim. */
+export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area) => void }) {
+  const [query, setQuery] = useState('');
+  const [choices, setChoices] = useState<Area[]>([]);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  function pick(area: Area) {
+    setChoices([]);
+    onPick(area);
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || query.trim().length < 2) return;
+    setBusy(true);
+    setChoices([]);
+    setMessage('');
+    try {
+      const { areas } = await api<{ areas: Area[] }>('/api/geocode', { body: { query } });
+      if (!areas.length) setMessage(ru.search.nothing);
+      else if (areas.length === 1) pick(areas[0]);
+      else setChoices(areas);
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="search"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !(choices.length || message)) return;
+        e.stopPropagation();
+        setChoices([]);
+        setMessage('');
+        input.current?.focus();
+      }}
+    >
+      <form role="search" onSubmit={submit}>
+        <label htmlFor="place" className="sr-only">
+          {ru.search.label}
+        </label>
+        <input
+          id="place"
+          ref={input}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={demo ? ru.search.demoPlaceholder : ru.search.placeholder}
+          autoComplete="off"
+          enterKeyHint="search"
+          maxLength={200}
+        />
+        <button className="primary" disabled={busy}>
+          {ru.search.submit}
+        </button>
+      </form>
+      <div role="status" className={busy || message ? 'popover' : 'sr-only'}>
+        {busy ? ru.search.searching : message}
+      </div>
+      {choices.length > 0 && (
+        <div className="popover">
+          <p id="choose">{ru.search.choose}</p>
+          <ul aria-labelledby="choose">
+            {choices.map((area, i) => (
+              <li key={area.id}>
+                <button type="button" autoFocus={i === 0} onClick={() => pick(area)}>
+                  {area.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!demo && <p className="muted small">{ru.search.attribution}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

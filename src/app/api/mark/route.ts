@@ -1,0 +1,27 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { ru } from '@/lib/i18n/ru.ts';
+import { evaluate } from '@/lib/leads/evaluate.ts';
+import { app } from '@/lib/server/app.ts';
+import { fail, route } from '@/lib/server/http.ts';
+import { normalizeUrl } from '@/lib/website/urls.ts';
+
+export const POST = route(
+  {
+    body: z.object({
+      id: z.string().max(100),
+      mark: z.enum(['no_site', 'has_site', 'closed']).nullable(),
+      url: z.string().max(300).optional(),
+    }),
+  },
+  ({ id, mark, url }) => {
+    const { repo } = app();
+    const stored = repo.getPlace(id);
+    if (!stored) return fail(404, ru.errors.generic);
+    const siteUrl = mark === 'has_site' && url ? normalizeUrl(url) : null;
+    repo.setMark(id, mark, siteUrl);
+    // Отметка могла стоять на идентификаторе объединённого дубля: снимаем и там.
+    if (!mark) for (const alias of stored.place.aliases) repo.setMark(alias, null, null);
+    return NextResponse.json({ lead: evaluate(stored.place, repo.history(), new Set(), stored.isChain) });
+  },
+);
