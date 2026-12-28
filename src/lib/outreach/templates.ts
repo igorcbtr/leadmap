@@ -2,9 +2,10 @@
 import type { Lead, SiteStatus } from '../types.ts';
 import type { Lang, OutreachText, Sender, TextKind } from './types.ts';
 
-/** Название в кавычках. Свои кавычки внутри него заменяются на кавычки второго уровня. */
+/** Название в кавычках. Если свои кавычки в нём уже есть, внешние не добавляются. */
 export function quoted(name: string, lang: 'ru' | 'ro'): string {
-  return lang === 'ru' ? `«${name.replaceAll('«', '„').replaceAll('»', '“')}»` : `„${name.replaceAll('„', '«').replace(/[”“]/g, '»')}”`;
+  if (/[«»„“”"]/.test(name)) return name;
+  return lang === 'ru' ? `«${name}»` : `„${name}”`;
 }
 
 type Found = 'none' | 'broken' | 'has';

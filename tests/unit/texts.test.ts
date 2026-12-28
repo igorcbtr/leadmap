@@ -68,8 +68,8 @@ describe('шаблоны', () => {
 });
 
 describe('кавычки', () => {
-  it('вложенные становятся кавычками второго уровня', () => {
-    expect(templateText(lead({ name: 'Салон «Роза»' }), 'message', 'ru', sender).headline).toBe('Сайт для «Салон „Роза“»');
+  it('не добавляются к названию со своими кавычками', () => {
+    expect(templateText(lead({ name: 'Салон «Роза»' }), 'message', 'ru', sender).headline).toBe('Сайт для Салон «Роза»');
     expect(templateText(lead({ name: 'Aurora' }), 'message', 'ro', sender).headline).toBe('Un site pentru „Aurora”');
   });
 });
