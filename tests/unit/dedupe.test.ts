@@ -61,6 +61,7 @@ describe('разные бизнесы', () => {
     [['MIRADA', 'jewelry_store', '+37300100012'], ['Miradis', 'jewelry_store']],
     [['Салон Аврора', 'beauty_salon'], ['Салон Ромашка', 'beauty_salon']],
     [['Laminta', 'supermarket'], ['Dulaminta', 'bakery']],
+    [['ProVector Bank', 'bank_or_credit_union', null, 'provectorbank.example'], ['EuroVectorBank', 'bank_or_credit_union']],
     [['Oza', 'electronics_store', '+37300100034'], ['Service Centru OZA', 'it_service_and_computer_repair', '+37300100040', 'oza.example/ro/service']],
   ])('%j ≠ %j', (a, b) => expect(merged(a, b)).toBe(false));
 

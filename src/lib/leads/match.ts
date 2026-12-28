@@ -94,7 +94,8 @@ function nameLevel(x: string[], y: string[], place: Set<string>): { level: numbe
   const [jx, jy] = [cx.join(''), cy.join('')];
   if (jx === jy || sorted(cx) === sorted(cy)) return { level: 3, words: cx.length };
   const ratio = editRatio(jx, jy);
-  if (ratio >= 0.8 && Math.min(jx.length, jy.length) >= 5) return { level: 2, words: cx.length };
+  // Разное начало («ProVector» и «EuroVector») меняет название, хотя букв различается мало.
+  if (ratio >= 0.8 && jx[0] === jy[0] && Math.min(jx.length, jy.length) >= 5) return { level: 2, words: cx.length };
   const [small, big] = jx.length <= jy.length ? [cx, cy] : [cy, cx];
   const inside = small.join('').length >= 5 && (small.every((w) => big.includes(w)) || big.join('').startsWith(small.join('')));
   return inside || ratio >= 0.65 ? { level: 1, words: inside ? small.length : 0 } : { level: 0, words: 0 };
