@@ -5,7 +5,7 @@ import { evaluate } from '../leads/evaluate.ts';
 import type { Lead } from '../types.ts';
 import { fingerprint, withoutSuppressed } from './fingerprint.ts';
 import { identityIndex } from './identity.ts';
-import { applyPatch, createClient, type Client, type Patch } from './model.ts';
+import { applyPatch, createClient, stampAfter, type Client, type Patch } from './model.ts';
 
 /**
  * Сохраняет бизнес из результатов поиска. Данные берутся из базы, а не из браузера.
@@ -41,6 +41,6 @@ export function refreshClientLeads(repo: Repo, leads: Lead[]) {
   const byId = new Map(leads.map((l) => [l.id, l]));
   for (const client of repo.clients()) {
     const lead = byId.get(client.lead.id);
-    if (lead) repo.saveClient({ ...client, lead });
+    if (lead) repo.saveClient({ ...client, lead, updatedAt: stampAfter(client.updatedAt, new Date().toISOString()) });
   }
 }

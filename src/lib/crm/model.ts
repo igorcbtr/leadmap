@@ -91,6 +91,19 @@ export interface Patch {
 
 const HISTORY_LIMIT = 500;
 
+/**
+ * Время нового изменения: строго позже прежнего, даже в ту же миллисекунду или при переведённых назад часах.
+ * По нему экран отличает свежий ответ сервера от запоздавшего.
+ */
+export function stampAfter(previous: string, now: string): string {
+  return Date.parse(now) > Date.parse(previous) ? now : new Date(Date.parse(previous) + 1).toISOString();
+}
+
+/** Из двух версий клиента более свежая. */
+export function newer(old: Client | undefined, next: Client): Client {
+  return old && Date.parse(old.updatedAt) > Date.parse(next.updatedAt) ? old : next;
+}
+
 export function createClient(lead: Lead, id: string, now: string): Client {
   return {
     id, createdAt: now, updatedAt: now, stage: 'new', notes: '', nextDate: null, nextText: '', doNotContact: false,
@@ -189,7 +202,7 @@ export function applyPatch(client: Client, patch: Patch, now: string): Client {
   }
 
   if (!changed && !history.length) return client;
-  next.updatedAt = now;
+  next.updatedAt = stampAfter(client.updatedAt, now);
   next.history = [...client.history, ...history].slice(-HISTORY_LIMIT);
   return next;
 }

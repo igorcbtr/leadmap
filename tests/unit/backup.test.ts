@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { deleteClient, patchClient } from '@/lib/crm/actions.ts';
+import { deleteClient, patchClient, refreshClientLeads } from '@/lib/crm/actions.ts';
 import { backupSchema, buildBackup, restoreBackup, type Backup } from '@/lib/crm/backup.ts';
-import { createClient, type Client, type Patch } from '@/lib/crm/model.ts';
+import { createClient, newer, type Client, type Patch } from '@/lib/crm/model.ts';
 import { openDatabase } from '@/lib/db/index.ts';
 import { createRepo, type Repo } from '@/lib/db/repo.ts';
 import { demoSeed } from '@/lib/demo/seed.ts';
@@ -101,5 +101,38 @@ describe('копия', () => {
     restoreBackup(repo, { ...file(other), clients: [person('a', '+373 00 111111')] });
     expect([...repo.suppressed()]).toEqual(here);
     expect(repo.clients()).toEqual([]);
+  });
+});
+
+describe('порядок версий клиента', () => {
+  it('каждое изменение строго позже прежнего: в ту же миллисекунду и при часах, переведённых назад', () => {
+    const first = patch('a', { notes: '1' }).updatedAt;
+    const second = patch('a', { notes: '2' }).updatedAt;
+    const third = patchClient(repo, 'a', { notes: '3' }, '2020-01-01T00:00:00.000Z')!.updatedAt;
+    expect([NOW < first, first < second, second < third]).toEqual([true, true, true]);
+  });
+  it('без изменений версия не растёт', () => {
+    expect(patch('a', { notes: '' }).updatedAt).toBe(NOW);
+  });
+  it('обновление записи бизнеса тоже новая версия', () => {
+    const before = repo.getClient('a')!;
+    refreshClientLeads(repo, [{ ...before.lead, name: 'Новое имя' }]);
+    expect(Date.parse(repo.getClient('a')!.updatedAt)).toBeGreaterThan(Date.parse(before.updatedAt));
+  });
+  it('экран берёт более свежую из двух версий', () => {
+    const old = repo.getClient('a')!;
+    const next = patch('a', { notes: 'новее' });
+    expect([newer(next, old), newer(old, next), newer(undefined, old)]).toEqual([next, next, old]);
+  });
+  it('восстановленный из копии клиент считается свежее того, что был на экране, и поздний ответ его не вернёт', () => {
+    const copy = file();
+    const onScreen = patch('a', { notes: 'после копии' });
+    restoreBackup(repo, copy);
+    const restored = repo.getClient('a')!;
+    expect(restored.notes).toBe('');
+    expect(newer(onScreen, restored)).toBe(restored);
+    expect(newer(restored, onScreen)).toBe(restored);
+    // Нетронутый после копии остаётся как в файле.
+    expect(repo.getClient('b')!.updatedAt).toBe(NOW);
   });
 });

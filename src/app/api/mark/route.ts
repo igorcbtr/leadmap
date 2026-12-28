@@ -15,7 +15,7 @@ export const POST = route(
     }),
   },
   ({ id, mark, url }, _request, { t }) => {
-    const { repo } = app();
+    const { repo, search } = app();
     const stored = repo.getPlace(id);
     if (!stored) return fail(404, t.errors.generic);
     const siteUrl = mark === 'has_site' && url ? normalizeUrl(url) : null;
@@ -24,6 +24,7 @@ export const POST = route(
     if (!mark) for (const alias of stored.place.aliases) repo.setMark(alias, null, null);
     const lead = evaluate(stored.place, repo.history(), new Set(), stored.isChain);
     refreshClientLeads(repo, [lead]);
+    search.update([lead]);
     return NextResponse.json({ lead });
   },
 );

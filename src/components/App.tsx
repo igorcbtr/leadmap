@@ -120,14 +120,6 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-lead="${CSS.escape(id ?? '')}"]`)?.focus());
   }, []);
 
-  const replace = useCallback(
-    (updated: Lead[]) => {
-      const byId = new Map(updated.map((l) => [l.id, l]));
-      setLeads((list) => list.map((l) => byId.get(l.id) ?? l));
-    },
-    [setLeads],
-  );
-
   async function mark(id: string, value: ManualMark | null, url?: string) {
     if (demo) {
       const next = { ...demoMarks };
@@ -138,12 +130,12 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
       return;
     }
     const { lead } = await api<{ lead: Lead }>('/api/mark', { body: { id, mark: value, url: url || undefined } });
-    replace([lead]);
+    search.update([lead]);
   }
 
   async function check(ids: string[]) {
     const result = await api<{ leads: Lead[]; checked: number }>('/api/check', { body: { ids } });
-    replace(result.leads);
+    search.update(result.leads);
     return result.checked;
   }
 

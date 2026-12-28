@@ -198,6 +198,16 @@ export function createSearchService(options: SearchOptions) {
       return !!job;
     },
 
+    /** Отметка и проверка сайта видны и в готовых списках: следующий опрос не вернёт прежнюю запись. */
+    update(leads: Lead[]) {
+      const byId = new Map(leads.map((l) => [l.id, l]));
+      for (const job of jobs.values()) {
+        if (!job.leads.some((l) => byId.has(l.id))) continue;
+        job.leads = job.leads.map((l) => byId.get(l.id) ?? l);
+        job.snapshot.version++;
+      }
+    },
+
     /** Убирает удалённый бизнес из уже готовых списков. */
     forget() {
       for (const job of jobs.values()) {

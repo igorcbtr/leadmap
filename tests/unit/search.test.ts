@@ -29,6 +29,13 @@ function setup(patch: { overture?: Partial<PlaceSource>; osm?: OsmSource | null 
 }
 
 describe('поиск', () => {
+  it('изменённая запись попадает в следующий опрос готового списка', async () => {
+    const { service, search } = setup();
+    const done = await search();
+    service.update([{ ...done.leads![0], name: 'С отметкой' }]);
+    const next = service.snapshot(done.id, done.version)!;
+    expect([next.version, next.leads?.map((l) => l.name)]).toEqual([done.version + 1, ['С отметкой']]);
+  });
   it('отсекает по границе и сохраняет записи для карточки и проверки', async () => {
     const { repo, search } = setup();
     const result = await search();

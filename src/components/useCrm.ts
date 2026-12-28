@@ -1,9 +1,9 @@
 'use client';
 
 // Клиенты: в личном режиме через сервер, в демо только в этом браузере.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { identityIndex, identityKeys } from '@/lib/crm/identity.ts';
-import { applyPatch, createClient, type Client, type Patch } from '@/lib/crm/model.ts';
+import { applyPatch, createClient, newer, type Client, type Patch } from '@/lib/crm/model.ts';
 import { demoSeed } from '@/lib/demo/seed.ts';
 import type { UiLang } from '@/lib/i18n/lang.ts';
 import { templateDraft } from '@/lib/site/content.ts';
@@ -33,6 +33,13 @@ interface State {
 }
 
 const EMPTY: State = { clients: [], settings: DEFAULT_SETTINGS, removed: [], ai: null };
+
+/** Расход за месяц только растёт: меньшее число приходит из запоздавшего ответа. Новый месяц начинается заново. */
+function freshAi(old: AiStatus | null, next: AiStatus | null, sameMonth: boolean): AiStatus | null {
+  return old && next && sameMonth && old.spentUsd > next.spentUsd ? { ...next, spentUsd: old.spentUsd } : next;
+}
+
+const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 /** Сохранённое в браузере, а при первом открытии и после смены языка нетронутые примеры заново. */
 function readDemo(lang: UiLang): State {
@@ -66,20 +73,59 @@ export function useCrm(demo: boolean, lang: UiLang) {
       }),
     [demo],
   );
+  // Ответы сервера приходят не по порядку. Здесь то, по чему видно, что ответ запоздал.
+  const order = useRef({ n: 0, reloaded: 0, settings: 0, settingsDone: 0 });
+  const added = useRef(new Map<string, number>());
+  const deleted = useRef(new Set<string>());
+  const aiMonth = useRef('');
+
+  /** Ответ об уже известном клиенте: никого не добавляет и не заменяет новое старым. */
   const put = useCallback(
-    (client: Client) =>
+    (client: Client) => update((s) => ({ ...s, clients: s.clients.map((c) => (c.id === client.id ? newer(c, client) : c)) })),
+    [update],
+  );
+  const add = useCallback(
+    (client: Client) => {
+      added.current.set(client.id, ++order.current.n);
       update((s) => ({
         ...s,
-        clients: s.clients.some((c) => c.id === client.id) ? s.clients.map((c) => (c.id === client.id ? client : c)) : [...s.clients, client],
-      })),
+        clients: s.clients.some((c) => c.id === client.id) ? s.clients.map((c) => (c.id === client.id ? newer(c, client) : c)) : [...s.clients, client],
+      }));
+    },
+    [update],
+  );
+  const putAi = useCallback(
+    (ai: AiStatus) => {
+      const sameMonth = aiMonth.current === thisMonth();
+      aiMonth.current = thisMonth();
+      update((s) => ({ ...s, ai: freshAi(s.ai, ai, sameMonth) }));
+    },
     [update],
   );
 
   const reload = useCallback(async () => {
     if (demo) return;
+    const started = ++order.current.n;
     try {
       const data = await api<Omit<State, 'removed'>>('/api/clients');
-      setState({ ...data, removed: [] });
+      // Более поздняя загрузка уже на экране.
+      if (started < order.current.reloaded) return;
+      order.current.reloaded = started;
+      const sameMonth = aiMonth.current === thisMonth();
+      aiMonth.current = thisMonth();
+      setState((old) => {
+        const known = new Map(old.clients.map((c) => [c.id, c]));
+        const clients = data.clients.filter((c) => !deleted.current.has(c.id)).map((c) => newer(known.get(c.id), c));
+        const loaded = new Set(clients.map((c) => c.id));
+        // Сохранённые, пока шла загрузка, в её ответ могли не попасть.
+        const since = old.clients.filter((c) => !loaded.has(c.id) && (added.current.get(c.id) ?? 0) > started);
+        return {
+          clients: [...clients, ...since],
+          settings: order.current.settingsDone > started ? old.settings : data.settings,
+          ai: freshAi(old.ai, data.ai, sameMonth),
+          removed: [],
+        };
+      });
       setError('');
     } catch (e) {
       setError((e as Error).message);
@@ -88,7 +134,6 @@ export function useCrm(demo: boolean, lang: UiLang) {
 
   useEffect(() => {
     // Состояние меняется после ответа сервера, а не во время эффекта.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
   }, [reload]);
 
@@ -112,10 +157,10 @@ export function useCrm(demo: boolean, lang: UiLang) {
       const client = demo
         ? createClient(lead, crypto.randomUUID(), new Date().toISOString())
         : (await api<{ client: Client }>('/api/clients', { body: { placeId: lead.id } })).client;
-      put(client);
+      add(client);
       return client;
     },
-    [demo, find, put],
+    [demo, find, add],
   );
 
   const patch = useCallback(
@@ -132,6 +177,7 @@ export function useCrm(demo: boolean, lang: UiLang) {
   const remove = useCallback(
     async (client: Client) => {
       if (!demo) await api(`/api/clients/${client.id}`, { method: 'DELETE' });
+      deleted.current.add(client.id);
       update((s) => ({
         ...s,
         clients: s.clients.filter((c) => c.id !== client.id),
@@ -143,7 +189,12 @@ export function useCrm(demo: boolean, lang: UiLang) {
 
   const saveSettings = useCallback(
     async (settings: Settings) => {
+      const n = ++order.current.n;
       if (!demo) await api('/api/settings', { method: 'PUT', body: settings });
+      // Пока ждали, могли сохранить настройки новее этих.
+      if (n < order.current.settings) return;
+      order.current.settings = n;
+      order.current.settingsDone = ++order.current.n;
       update((s) => ({ ...s, settings }));
     },
     [demo, update],
@@ -158,11 +209,11 @@ export function useCrm(demo: boolean, lang: UiLang) {
         return;
       }
       const result = await api<{ client: Client; notice?: string; ai: AiStatus }>('/api/texts', { body: { clientId: client.id, kind, lang, ai: useAi } });
-      update((s) => ({ ...s, ai: result.ai }));
+      putAi(result.ai);
       put(result.client);
       return result.notice;
     },
-    [demo, patch, put, state.settings.sender, update],
+    [demo, patch, put, putAi, state.settings.sender],
   );
 
   const makeDraft = useCallback(
@@ -173,11 +224,11 @@ export function useCrm(demo: boolean, lang: UiLang) {
         return { draft };
       }
       const result = await api<{ client: Client; notice?: string; ai: AiStatus }>('/api/draft', { body: { clientId: client.id, lang, ai: useAi } });
-      update((s) => ({ ...s, ai: result.ai }));
+      putAi(result.ai);
       put(result.client);
       return { draft: result.client.draft!, notice: result.notice };
     },
-    [demo, patch, put, update],
+    [demo, patch, put, putAi],
   );
 
   return { demo, ai: state.ai, generate, makeDraft, clients: state.clients, settings: state.settings, error, reload, find, isRemoved, save, patch, remove, saveSettings };

@@ -31,7 +31,7 @@ export default defineConfig({
   projects: [
     { name: 'demo', testMatch: /demo(-crm|-hydration|-lang|-seed|-about)?\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3101' } },
     { name: 'private', testMatch: 'private.spec.ts', use: { baseURL: 'http://127.0.0.1:3102' } },
-    { name: 'private-crm', testMatch: 'private-crm.spec.ts', use: { baseURL: 'http://127.0.0.1:3103' } },
+    { name: 'private-crm', testMatch: ['private-crm.spec.ts', 'private-race.spec.ts'], use: { baseURL: 'http://127.0.0.1:3103' } },
     // Восстановление заменяет всех клиентов базы, поэтому своя база и по одному тесту за раз.
     { name: 'private-backup', testMatch: 'private-backup.spec.ts', workers: 1, use: { baseURL: 'http://127.0.0.1:3105' } },
     { name: 'private-hydration', testMatch: 'private-hydration.spec.ts', use: { baseURL: 'http://127.0.0.1:3104' } },

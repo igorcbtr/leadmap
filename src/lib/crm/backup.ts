@@ -6,7 +6,7 @@ import { LANGS, TEXT_KINDS } from '../outreach/types.ts';
 import { siteDraft } from '../site/schema.ts';
 import { HIDDEN_REASONS, SITE_STATUSES, type Lead } from '../types.ts';
 import { suppressedBy } from './fingerprint.ts';
-import { STAGES, type Client } from './model.ts';
+import { STAGES, type Client, stampAfter } from './model.ts';
 import { settingsSchema } from './schema.ts';
 import { readSettings, writeSettings } from './settings.ts';
 
@@ -119,8 +119,15 @@ export function restoreBackup(repo: Repo, backup: Backup): { clients: number; sk
   const clients = backup.clients.filter((c) => !skipped.includes(c));
 
   repo.transaction(() => {
+    // Восстановленное должно считаться свежее того, что сейчас на экране, иначе окно его не покажет.
+    const current = new Map(repo.clients().map((c) => [c.id, c.updatedAt]));
+    const now = new Date().toISOString();
     repo.clearUserData();
-    for (const client of clients) repo.saveClient(client);
+    for (const client of clients) {
+      const was = current.get(client.id);
+      const stale = was && Date.parse(was) > Date.parse(client.updatedAt);
+      repo.saveClient(stale ? { ...client, updatedAt: stampAfter(was, now) } : client);
+    }
     for (const m of backup.marks) if (!skippedIds.has(m.placeId)) repo.insertMark(m.placeId, m);
     for (const c of backup.checks) if (!skippedIds.has(c.placeId)) repo.addCheck(c.placeId, c);
     if (salt) repo.setMeta('fingerprint_salt', salt);

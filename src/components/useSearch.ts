@@ -19,6 +19,25 @@ export function useSearch() {
 
   useEffect(() => () => controller.current?.abort(), []);
 
+  // Отметка и проверка сайта меняют записи, пока идёт опрос. Ответ, запрошенный раньше, их не отменяет.
+  const changes = useRef(0);
+  const changed = useRef(new Map<string, { n: number; lead: Lead }>());
+  const update = useCallback((updated: Lead[]) => {
+    const n = ++changes.current;
+    for (const lead of updated) changed.current.set(lead.id, { n, lead });
+    const byId = new Map(updated.map((l) => [l.id, l]));
+    setLeads((list) => list.map((l) => byId.get(l.id) ?? l));
+  }, []);
+  /** sent: сколько изменений было, когда уходил запрос. */
+  const receive = useCallback((list: Lead[], sent: number) => {
+    setLeads(
+      list.map((l) => {
+        const local = changed.current.get(l.id);
+        return local && local.n > sent ? local.lead : l;
+      }),
+    );
+  }, []);
+
   const run = useCallback(async (target: SearchTarget, force = false) => {
     controller.current?.abort();
     const current = (controller.current = new AbortController());
@@ -26,8 +45,9 @@ export function useSearch() {
     setStarting(true);
     setError('');
     try {
+      let sent = changes.current;
       let next = await api<SearchSnapshot>('/api/search', { body: { ...target, force }, signal: current.signal });
-      setLeads(next.leads ?? []);
+      receive(next.leads ?? [], sent);
       setSnapshot(next);
       setStarting(false);
       let version = next.version;
@@ -36,13 +56,14 @@ export function useSearch() {
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
         if (current.signal.aborted) return;
         try {
+          sent = changes.current;
           next = await api<SearchSnapshot>(`/api/search/${next.id}?since=${version}`, { signal: current.signal });
           misses = 0;
         } catch (e) {
           if (++misses >= 3) throw e;
           continue;
         }
-        if (next.leads) setLeads(next.leads);
+        if (next.leads) receive(next.leads, sent);
         version = next.version;
         setSnapshot(next);
       }
@@ -53,7 +74,7 @@ export function useSearch() {
       setStarting(false);
       setSnapshot(null);
     }
-  }, []);
+  }, [receive]);
 
   const cancel = useCallback(async () => {
     controller.current?.abort();
@@ -68,5 +89,5 @@ export function useSearch() {
 
   const busy = starting || (!!snapshot && !FINISHED.has(snapshot.phase));
   const area: Area | null = snapshot?.area ?? null;
-  return { snapshot, area, leads, setLeads, error, busy, starting, run, cancel, refresh };
+  return { snapshot, area, leads, setLeads, update, error, busy, starting, run, cancel, refresh };
 }

@@ -12,7 +12,7 @@ const WORKERS = 4;
 export const POST = route(
   { body: z.object({ ids: z.array(z.string().max(100)).min(1).max(CHECK_LIMIT) }) },
   async ({ ids }) => {
-    const { repo, prober } = app();
+    const { repo, prober, search } = app();
     // Адреса берутся только из сохранённых записей: проверить произвольный URL этим маршрутом нельзя.
     const stored = ids.map((id) => repo.getPlace(id)).filter((p) => p !== null);
     const queue = stored.filter(({ place }) => {
@@ -30,6 +30,7 @@ export const POST = route(
     const history = repo.history();
     const leads = stored.map(({ place, isChain }) => evaluate(place, history, new Set(), isChain));
     refreshClientLeads(repo, leads);
+    search.update(leads);
     return NextResponse.json({ leads, checked });
   },
 );
