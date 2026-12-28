@@ -1,4 +1,4 @@
-// Сравнение названий: кириллица и латиница, юридические формы, общие слова вроде «аптека / farmacia».
+// Разбор названий: кириллица и латиница, юридические формы, виды заведений вроде «аптека / farmacia».
 
 const TRANSLIT: Record<string, string> = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm',
@@ -12,17 +12,8 @@ const LEGAL_FORMS = new Set([
   'fe', 'ik', 'os', 'snc',
 ]);
 
-// Уже в транслитерированном и «сложенном» виде (см. fold).
-const GENERIC_WORDS = new Set([
-  'apteka', 'farmacia', 'farmaci', 'pharmaci', 'pharmaci', 'salon', 'magazin', 'kafe', 'cafe', 'restoran', 'restaurant',
-  'bar', 'studio', 'studia', 'klinika', 'clinica', 'clinic', 'centru', 'tsentr', 'centr', 'center', 'hotel', 'gostinitsa',
-  'gostinica', 'servis', 'service', 'shop', 'store', 'market', 'kompania', 'company', 'firma', 'grup', 'group', 'the',
-  'de', 'la', 'din', 'si', 'and', 'krasoti', 'beauti', 'stomatologia', 'stomatologie', 'dental', 'avtoservis',
-  'autoservice', 'frizerie', 'parikmaherskaia',
-]);
-
 /** Приводит разные записи одного звука к одной: «Мелиция» и «Melicia» должны совпасть. */
-function fold(word: string): string {
+export function fold(word: string): string {
   return word
     .replace(/ts/g, 'c')
     .replace(/ph/g, 'f')
@@ -36,7 +27,8 @@ function fold(word: string): string {
     .replace(/(.)\1+/g, '$1');
 }
 
-export function nameTokens(name: string): string[] {
+/** Все слова названия латиницей, без юридических форм. */
+export function nameWords(name: string): string[] {
   const latin = Array.from(
     name
       .toLowerCase()
@@ -46,59 +38,61 @@ export function nameTokens(name: string): string[] {
       .replace(/\p{M}/gu, ''),
     (ch) => TRANSLIT[ch] ?? ch,
   ).join('');
-  const words = latin
+  return latin
     .replace(/\b([a-z])\.\s?(?=[a-z]\b)/g, '$1') // s.r.l. -> srl
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w && !LEGAL_FORMS.has(w))
     .map(fold);
-  const meaningful = words.filter((w) => !GENERIC_WORDS.has(w));
-  return meaningful.length ? meaningful : words;
 }
 
+const words = (list: string) => list.split(' ').map(fold);
+
+/** Слова, называющие вид заведения. Разные виды в двух названиях означают разные бизнесы. */
+const TYPE_LISTS: Record<string, string> = {
+  pharmacy: 'apteka farmacia farmacie pharmacy',
+  shop: 'magazin shop store market boutique butik supermarket hypermarket gipermarket minimarket',
+  food: 'cafe kafe coffee restaurant restoran bar pub pizzeria pizza bistro sushi bakery pekarnia',
+  lodging: 'hotel hostel gostinica gostinitsa aparthotel resort apartments',
+  beauty: 'salon beauty nail hair barber barbershop haircut beard frizerie parikmaherskaia krasoti spa',
+  dental: 'dental dent stomatologia stomatologie',
+  medical: 'clinic clinica klinika medical medcentr',
+  optic: 'optica optika optics',
+  education: 'universitatea university gimnaziul liceul scoala school gradinita',
+  auto: 'avtoservis autoservice avtomoika spalatorie',
+  stadium: 'stadion stadionul arena',
+};
+export const TYPE_WORDS = new Map(Object.entries(TYPE_LISTS).flatMap(([type, list]) => words(list).map((w) => [w, type])));
+
+/** Слова без собственного смысла. */
+export const FILLER_WORDS = new Set(
+  words('studio studia centru centrul tsentr centr center servis service kompania company firma grup group the de la din si and i a in comercial auto'),
+);
+
+/** Город и страна: не отличают один бизнес от другого. Города поиска добавляются из адресов записей. */
+export const PLACE_WORDS = new Set(words('chisinau kishinev kishineu moldova moldovei md mun municipiul gorod'));
+
+/** Название для подсчёта одинаковых: все слова по порядку, без города. */
 export function normalizedName(name: string): string {
-  return nameTokens(name).join(' ');
+  const all = nameWords(name);
+  const own = all.filter((w) => !PLACE_WORDS.has(w));
+  return (own.length ? own : all).join(' ');
 }
 
-const cache = new Map<string, Map<string, number>>();
-
-function bigrams(s: string): Map<string, number> {
-  let out = cache.get(s);
-  if (out) return out;
-  out = new Map();
-  for (let i = 0; i < s.length - 1; i++) {
-    const g = s.slice(i, i + 2);
-    out.set(g, (out.get(g) ?? 0) + 1);
-  }
-  if (cache.size >= 50_000) cache.clear();
-  cache.set(s, out);
-  return out;
+/** Только то, что отличает бизнес от других: без видов заведения, служебных слов и слов о месте. */
+export function coreWords(words: string[], place: Set<string>): string[] {
+  return words.filter((w) => !TYPE_WORDS.has(w) && !FILLER_WORDS.has(w) && !PLACE_WORDS.has(w) && !place.has(w) && !/^\d+$/.test(w));
 }
 
-function dice(a: string, b: string): number {
+/** Доля совпадения по расстоянию Левенштейна: 1 у равных строк. */
+export function editRatio(a: string, b: string): number {
   if (a === b) return 1;
-  if (a.length < 2 || b.length < 2) return 0;
-  const [left, right] = [bigrams(a), bigrams(b)];
-  let shared = 0;
-  for (const [g, n] of right) shared += Math.min(n, left.get(g) ?? 0);
-  return (2 * shared) / (a.length + b.length - 2);
-}
-
-/** Похожесть 0..1 по уже нормализованным словам. */
-export function tokenSimilarity(a: string[], b: string[]): number {
-  if (!a.length || !b.length) return 0;
-  const joinedA = a.join('');
-  const joinedB = b.join('');
-  if (joinedA === joinedB) return 1;
-  const [small, big] = joinedA.length <= joinedB.length ? [a, b] : [b, a];
-  // Короткое название целиком внутри длинного: все его слова есть в нём или с него начинается длинное.
-  const short = small.join('');
-  const contained =
-    short.length >= 5 && small.every((t) => big.includes(t)) ? 0.85 : short.length >= 5 && big.join('').startsWith(short) ? 0.8 : 0;
-  return Math.max(contained, dice(joinedA, joinedB));
-}
-
-export function nameSimilarity(a: string, b: string): number {
-  return tokenSimilarity(nameTokens(a), nameTokens(b));
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return 1 - row[b.length] / Math.max(a.length, b.length, 1);
 }
 
 /** Телефон как набор цифр без префикса 00: для сравнения. */
