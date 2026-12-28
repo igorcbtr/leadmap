@@ -2,6 +2,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Area, ManualMark, Mark, Place, ProbeOutcome, WebsiteCheck } from '../types.ts';
 import type { History } from '../leads/evaluate.ts';
 
+/** Сколько хранится бизнес, по которому пользователь ничего не делал. */
+const PLACE_MS = 30 * 24 * 3600_000;
+
 export interface Cached<T> {
   data: T;
   fetchedAt: number;
@@ -69,6 +72,11 @@ export function createRepo(db: DatabaseSync) {
       const insert = db.prepare('INSERT OR REPLACE INTO places (id, data, is_chain, updated_at) VALUES (?, ?, ?, ?)');
       const now = Date.now();
       transaction(() => {
+        // Старые записи без отметок и проверок не нужны: следующий поиск создаст их заново.
+        db.prepare(
+          `DELETE FROM places WHERE updated_at < ? AND id NOT IN (SELECT place_id FROM marks)
+             AND id NOT IN (SELECT place_id FROM website_checks)`,
+        ).run(now - PLACE_MS);
         for (const { place, isChain } of items) insert.run(place.id, JSON.stringify(place), isChain ? 1 : 0, now);
       });
     },

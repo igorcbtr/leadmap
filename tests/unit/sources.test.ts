@@ -3,8 +3,10 @@ import { openDatabase } from '@/lib/db/index.ts';
 import { createRepo } from '@/lib/db/repo.ts';
 import { createNominatim, GeocoderUnavailable, toArea } from '@/lib/geocode/nominatim.ts';
 import { bboxAreaKm2, inGeometry, splitBBox } from '@/lib/geo.ts';
+import type { BBox } from '@/lib/types.ts';
 import { createOsmSource, elementToPlace, overpassQuery } from '@/lib/sources/osm.ts';
-import { overtureSql, parseReleases, rowToPlace } from '@/lib/sources/overture.ts';
+import { fileIndexSql, filesFor, overtureSql, parseReleases, rowToPlace } from '@/lib/sources/overture.ts';
+import { place } from './helpers.ts';
 
 const repo = () => createRepo(openDatabase(':memory:'));
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -22,6 +24,41 @@ describe('геометрия', () => {
     const tiles = splitBBox([28.7, 46.9, 29.0, 47.1], 160);
     expect(tiles.length).toBeGreaterThan(1);
     for (const tile of tiles) expect(bboxAreaKm2(tile)).toBeLessThanOrEqual(161);
+  });
+});
+
+describe('файлы выпуска', () => {
+  const file = (name: string) => `s3://overturemaps-us-west-2/release/2026-12-16.0/theme=places/type=place/${name}`;
+  const index = [
+    { file: file('a.parquet'), bbox: [20, 40, 30, 50] as BBox },
+    { file: file('b.parquet'), bbox: [60, 40, 90, 55] as BBox },
+  ];
+  it('читаются только пересекающиеся с рамкой', () => {
+    expect(filesFor(index, [28, 46, 29, 47])).toEqual([file('a.parquet')]);
+    const sql = overtureSql([28, 46, 29, 47], '2026-12-16.0', 0.6, [file('a.parquet')]);
+    expect(sql).toContain("read_parquet(['s3://");
+    expect(sql).not.toContain('type=place/*');
+    expect(fileIndexSql('2026-12-16.0')).toContain('parquet_metadata');
+  });
+  it('чужое имя файла в запрос не попадает', () => {
+    for (const bad of ['s3://other/x.parquet', file("a'.parquet")]) {
+      expect(() => overtureSql([28, 46, 29, 47], '2026-12-16.0', 0.6, [bad])).toThrow();
+    }
+  });
+});
+
+describe('хранение бизнесов', () => {
+  it('старше 30 дней удаляются, кроме тех, где есть отметка или проверка', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-01-01') });
+    const store = repo();
+    const item = (id: string) => ({ place: place({ id }), isChain: false });
+    store.savePlaces([item('old'), item('marked'), item('checked')]);
+    store.setMark('marked', 'no_site', null);
+    store.addCheck('checked', { url: 'https://a.example/', outcome: 'ok', detail: null, at: '2026-01-01T00:00:00Z' });
+    vi.setSystemTime(Date.parse('2026-02-15'));
+    store.savePlaces([item('new')]);
+    expect(['old', 'marked', 'checked', 'new'].map((id) => !!store.getPlace(id))).toEqual([false, true, true, true]);
+    vi.useRealTimers();
   });
 });
 

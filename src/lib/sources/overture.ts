@@ -1,5 +1,6 @@
 // Overture Maps: parquet прямо из открытого S3 через DuckDB. Ключ не нужен.
 import { DuckDBInstance } from '@duckdb/node-api';
+import type { Repo } from '../db/repo.ts';
 import { createQueue } from '../throttle.ts';
 import type { BBox, Contact, Place } from '../types.ts';
 import type { PlaceSource } from './types.ts';
@@ -16,17 +17,56 @@ export function parseReleases(xml: string): string[] {
     .sort();
 }
 
-export function overtureSql(bbox: BBox, release: string, minConfidence: number): string {
+const folder = (release: string) => `s3://${BUCKET}/release/${release}/theme=places/type=place/`;
+
+/** Файл выпуска и рамка его записей [запад, юг, восток, север]. */
+export interface FileBox {
+  file: string;
+  bbox: BBox;
+}
+
+/** Где хранить рамки файлов: они узнаются один раз на выпуск. */
+export interface FileIndexStore {
+  get(release: string): FileBox[] | null;
+  set(release: string, files: FileBox[]): void;
+}
+
+/** Хранилище в общем кэше базы: выпуск живёт не дольше 60 дней, запись кэша 30. */
+export function cachedFileIndex(repo: Pick<Repo, 'getCache' | 'setCache'>): FileIndexStore {
+  return {
+    get: (release) => repo.getCache<FileBox[]>(`overture-files:${release}`, 30 * 86_400_000)?.data ?? null,
+    set: (release, files) => repo.setCache(`overture-files:${release}`, files),
+  };
+}
+
+/** Файлы, в которых могут быть записи из рамки. */
+export function filesFor(index: FileBox[], [w, s, e, n]: BBox): string[] {
+  return index.filter(({ bbox: b }) => b[0] <= e && b[2] >= w && b[1] <= n && b[3] >= s).map((f) => f.file);
+}
+
+export function fileIndexSql(release: string): string {
+  if (!RELEASE.test(release)) throw new Error('bad query parameters');
+  const stat = (fn: 'min' | 'max', column: string) =>
+    `${fn}(stats_${fn}_value::DOUBLE) FILTER (WHERE path_in_schema = 'bbox, ${column}')`;
+  return `SELECT file_name AS file, ${stat('min', 'xmin')} AS w, ${stat('min', 'ymin')} AS s, ${stat('max', 'xmin')} AS e, ${stat('max', 'ymin')} AS n
+    FROM parquet_metadata('${folder(release)}*') GROUP BY file_name`;
+}
+
+/** files: читать только эти файлы выпуска; без списка читаются все. */
+export function overtureSql(bbox: BBox, release: string, minConfidence: number, files?: string[]): string {
   const numbers = [...bbox, minConfidence];
   if (!RELEASE.test(release) || !numbers.every(Number.isFinite)) throw new Error('bad query parameters');
   const [w, s, e, n] = bbox;
+  const prefix = folder(release);
+  if (files && !files.every((f) => f.startsWith(prefix) && /^[\w.-]+$/.test(f.slice(prefix.length)))) throw new Error('bad file name');
+  const source = files ? `[${files.map((f) => `'${f}'`).join(', ')}]` : `'${prefix}*'`;
   return `
     SELECT id, names."primary" AS name, map_values(names.common) AS common_names, confidence, websites, socials, emails, phones,
       brand.names."primary" AS brand, addresses, operating_status, basic_category, taxonomy."primary" AS category,
       taxonomy.hierarchy[1] AS category_group,
       list_transform(sources, lambda s: {'property': s.property, 'dataset': s.dataset}) AS sources,
       (bbox.xmin + bbox.xmax) / 2 AS lon, (bbox.ymin + bbox.ymax) / 2 AS lat
-    FROM read_parquet('s3://${BUCKET}/release/${release}/theme=places/type=place/*', hive_partitioning = 0)
+    FROM read_parquet(${source}, hive_partitioning = 0)
     WHERE bbox.xmin BETWEEN ${w} AND ${e} AND bbox.ymin BETWEEN ${s} AND ${n} AND confidence >= ${minConfidence}
     LIMIT ${ROW_LIMIT}`;
 }
@@ -99,7 +139,7 @@ export function rowToPlace(row: OvertureRow): Place | null {
   };
 }
 
-export function createOvertureSource(userAgent: string): PlaceSource {
+export function createOvertureSource(userAgent: string, store?: FileIndexStore): PlaceSource {
   // Не больше одного тяжёлого запроса одновременно.
   const queue = createQueue(0);
   let instance: Promise<DuckDBInstance> | null = null;
@@ -119,6 +159,24 @@ export function createOvertureSource(userAgent: string): PlaceSource {
     } catch (error) {
       instance = null;
       throw error;
+    }
+  }
+
+  /** Рамки файлов выпуска из хранилища или из метаданных parquet. null: читать все файлы. */
+  async function fileIndex(connection: Awaited<ReturnType<typeof connect>>, release: string): Promise<FileBox[] | null> {
+    if (!store) return null;
+    const known = store.get(release);
+    if (known) return known;
+    try {
+      const reader = await connection.runAndReadAll(fileIndexSql(release));
+      const rows = reader.getRowObjectsJson() as unknown as { file: string; w: number; s: number; e: number; n: number }[];
+      const index = rows.map((r) => ({ file: r.file, bbox: [r.w, r.s, r.e, r.n] as BBox }));
+      // Без статистики хотя бы у одного файла отбирать нельзя: можно потерять записи.
+      if (!index.length || !index.every((f) => f.bbox.every(Number.isFinite))) return null;
+      store.set(release, index);
+      return index;
+    } catch {
+      return null;
     }
   }
 
@@ -146,7 +204,11 @@ export function createOvertureSource(userAgent: string): PlaceSource {
         signal.addEventListener('abort', stop, { once: true });
         try {
           signal.throwIfAborted();
-          const reader = await connection.runAndReadAll(overtureSql(bbox, release, minConfidence));
+          const index = await fileIndex(connection, release);
+          signal.throwIfAborted();
+          const files = index ? filesFor(index, bbox) : undefined;
+          if (files && !files.length) return [];
+          const reader = await connection.runAndReadAll(overtureSql(bbox, release, minConfidence, files));
           signal.throwIfAborted();
           const rows = reader.getRowObjectsJson() as unknown as OvertureRow[];
           return rows.map(rowToPlace).filter((p): p is Place => !!p);

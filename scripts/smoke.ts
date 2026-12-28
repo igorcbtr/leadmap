@@ -13,7 +13,7 @@ import { bboxAreaKm2 } from '../src/lib/geo.ts';
 import { DEFAULT_FILTERS, filterLeads } from '../src/lib/leads/filter.ts';
 import { createSearchService } from '../src/lib/search/service.ts';
 import { createOsmSource } from '../src/lib/sources/osm.ts';
-import { createOvertureSource } from '../src/lib/sources/overture.ts';
+import { cachedFileIndex, createOvertureSource } from '../src/lib/sources/overture.ts';
 import { createProber } from '../src/lib/website/probe.ts';
 import { siteTargets } from '../src/lib/website/classify.ts';
 import { sleep } from '../src/lib/throttle.ts';
@@ -26,7 +26,7 @@ const repo = createRepo(openDatabase(path.join(dir, 'leadmap.db')));
 const geocoder = createNominatim({ url: cfg.nominatimUrl, userAgent: cfg.userAgent, repo });
 const search = createSearchService({
   repo,
-  overture: createOvertureSource(cfg.userAgent),
+  overture: createOvertureSource(cfg.userAgent, cachedFileIndex(repo)),
   osm: cfg.osmEnabled ? createOsmSource({ url: cfg.overpassUrl, userAgent: cfg.userAgent, repo }) : null,
   maxAreaKm2: cfg.maxAreaKm2,
   osmMaxAreaKm2: cfg.osmMaxAreaKm2,

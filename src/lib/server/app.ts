@@ -6,7 +6,7 @@ import { createRepo } from '../db/repo.ts';
 import { createNominatim } from '../geocode/nominatim.ts';
 import { createSearchService } from '../search/service.ts';
 import { createOsmSource } from '../sources/osm.ts';
-import { createOvertureSource } from '../sources/overture.ts';
+import { cachedFileIndex, createOvertureSource } from '../sources/overture.ts';
 import { createProber } from '../website/probe.ts';
 
 function build() {
@@ -17,7 +17,7 @@ function build() {
     geocoder: createNominatim({ url: cfg.nominatimUrl, userAgent: cfg.userAgent, repo }),
     search: createSearchService({
       repo,
-      overture: createOvertureSource(cfg.userAgent),
+      overture: createOvertureSource(cfg.userAgent, cachedFileIndex(repo)),
       osm: cfg.osmEnabled ? createOsmSource({ url: cfg.overpassUrl, userAgent: cfg.userAgent, repo }) : null,
       maxAreaKm2: cfg.maxAreaKm2,
       osmMaxAreaKm2: cfg.osmMaxAreaKm2,
