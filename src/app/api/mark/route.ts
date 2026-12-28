@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { refreshClientLeads } from '@/lib/crm/actions.ts';
 import { ru } from '@/lib/i18n/ru.ts';
 import { evaluate } from '@/lib/leads/evaluate.ts';
 import { app } from '@/lib/server/app.ts';
@@ -22,6 +23,8 @@ export const POST = route(
     repo.setMark(id, mark, siteUrl);
     // Отметка могла стоять на идентификаторе объединённого дубля: снимаем и там.
     if (!mark) for (const alias of stored.place.aliases) repo.setMark(alias, null, null);
-    return NextResponse.json({ lead: evaluate(stored.place, repo.history(), new Set(), stored.isChain) });
+    const lead = evaluate(stored.place, repo.history(), new Set(), stored.isChain);
+    refreshClientLeads(repo, [lead]);
+    return NextResponse.json({ lead });
   },
 );

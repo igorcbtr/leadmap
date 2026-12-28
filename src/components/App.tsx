@@ -2,6 +2,8 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { identityIndex } from '@/lib/crm/identity.ts';
+import { localDate, todayLists, type Client } from '@/lib/crm/model.ts';
 import { businesses, ru } from '@/lib/i18n/ru.ts';
 import { evaluate, strip } from '@/lib/leads/evaluate.ts';
 import { DEFAULT_FILTERS, filterLeads, type Filters } from '@/lib/leads/filter.ts';
@@ -11,6 +13,8 @@ import type { Lead, ManualMark, Mark } from '@/lib/types.ts';
 import { siteTargets } from '@/lib/website/classify.ts';
 import { normalizeUrl } from '@/lib/website/urls.ts';
 import { api } from './api.ts';
+import { ClientPanel } from './ClientPanel.tsx';
+import { Clients } from './Clients.tsx';
 import { FilterPanel } from './FilterPanel.tsx';
 import { LeadCard } from './LeadCard.tsx';
 import { LeadList } from './LeadList.tsx';
@@ -18,6 +22,8 @@ import { Logo } from './Logo.tsx';
 import { SearchBar } from './SearchBar.tsx';
 import { useTheme } from './theme.ts';
 import { ThemeToggle } from './ThemeToggle.tsx';
+import { Today } from './Today.tsx';
+import { useCrm } from './useCrm.ts';
 import { useSearch } from './useSearch.ts';
 
 const MapView = dynamic(() => import('./MapView.tsx'), { ssr: false });
@@ -42,6 +48,9 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
   const theme = useTheme();
   const search = useSearch();
   const { run, setLeads } = search;
+  const crm = useCrm(demo);
+  const [screen, setScreen] = useState<'search' | 'clients' | 'today'>('search');
+  const [openClient, setOpenClient] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState(0);
@@ -59,15 +68,18 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
     if (demo) void run({ areaId: 'demo/city' });
   }, [demo, run]);
 
+  const { isRemoved } = crm;
   const all = useMemo(() => {
-    if (!demo) return search.leads;
+    if (!demo) return search.leads.filter((lead) => !isRemoved(lead));
     const marks = new Map(Object.entries(demoMarks));
-    return search.leads.map((lead) =>
-      marks.has(lead.id)
-        ? evaluate(strip(lead), { checks: DEMO_HISTORY_CHECKS, marks }, new Set(), lead.hidden.includes('chain'))
-        : lead,
-    );
-  }, [demo, demoMarks, search.leads]);
+    return search.leads
+      .filter((lead) => !isRemoved(lead))
+      .map((lead) =>
+        marks.has(lead.id)
+          ? evaluate(strip(lead), { checks: DEMO_HISTORY_CHECKS, marks }, new Set(), lead.hidden.includes('chain'))
+          : lead,
+      );
+  }, [demo, demoMarks, search.leads, isRemoved]);
 
   const filtered = useMemo(() => filterLeads(all, filters), [all, filters]);
   const selected = useMemo(() => all.find((l) => l.id === selectedId) ?? null, [all, selectedId]);
@@ -161,6 +173,18 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
     window.location.assign('/login');
   }
 
+  const client = crm.clients.find((c) => c.id === openClient) ?? null;
+  const todo = useMemo(() => {
+    const lists = todayLists(crm.clients, localDate(new Date()));
+    return new Set([...lists.overdue, ...lists.today, ...lists.notify].map((c) => c.id)).size;
+  }, [crm.clients]);
+
+  /** Удалённый исчезает из списка сразу: на сервере он уже отфильтрован. */
+  async function removeClient(removed: Client) {
+    await crm.remove(removed);
+    if (!demo) setLeads((list) => list.filter((l) => identityIndex([removed], (c) => c.lead)(l) === undefined));
+  }
+
   const { snapshot, busy, starting } = search;
   const when = snapshot?.fetchedAt ? new Date(snapshot.fetchedAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) : '';
   const osm = snapshot?.osm;
@@ -177,7 +201,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
   const phaseText = starting ? ru.phase.queued.split(':')[0] : busy && snapshot ? ru.phase[snapshot.phase as 'queued' | 'overture' | 'osm'] : '';
 
   return (
-    <div className="app" data-view={view}>
+    <div className="app" data-view={view} data-screen={screen}>
       <a className="skip" href="#results">
         {ru.results.title}
       </a>
@@ -186,6 +210,14 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
           <Logo />
         </h1>
         <SearchBar demo={demo} onPick={(area) => newSearch({ areaId: area.id })} />
+        <nav className="nav" aria-label={ru.nav.label}>
+          {(['search', 'clients', 'today'] as const).map((name) => (
+            <button key={name} type="button" aria-current={screen === name ? 'page' : undefined} onClick={() => setScreen(name)}>
+              {ru.nav[name]}
+              {name === 'today' && todo > 0 && <span className="count-badge">{todo}</span>}
+            </button>
+          ))}
+        </nav>
         <div className="topbar-actions">
           {demo && <span className="demo-badge">{ru.demoBadge}</span>}
           <ThemeToggle />
@@ -303,10 +335,19 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
               onClose={close}
               onMark={(value, url) => mark(selected.id, value, url)}
               onCheck={async () => void (await check([selected.id]))}
+              client={crm.find(selected) ?? null}
+              onSave={async () => void (await crm.save(selected))}
+              onOpenClient={setOpenClient}
             />
           )}
         </div>
       </main>
+      {screen !== 'search' && (
+        <div className="screens">
+          {screen === 'clients' ? <Clients crm={crm} onOpen={setOpenClient} /> : <Today clients={crm.clients} onOpen={setOpenClient} />}
+        </div>
+      )}
+      {client && <ClientPanel key={client.id} crm={{ ...crm, remove: removeClient }} client={client} onClose={() => setOpenClient(null)} />}
       <p className="sr-only" role="status">
         {!busy && snapshot ? businesses(filtered.length) : ''}
       </p>

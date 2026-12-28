@@ -1,9 +1,20 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { Client } from '../crm/model.ts';
 import type { Area, ManualMark, Mark, Place, ProbeOutcome, WebsiteCheck } from '../types.ts';
 import type { History } from '../leads/evaluate.ts';
 
 /** Сколько хранится бизнес, по которому пользователь ничего не делал. */
 const PLACE_MS = 30 * 24 * 3600_000;
+
+export interface UsageRow {
+  at: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
+  costUsd: number;
+  outcome: string;
+}
 
 export interface Cached<T> {
   data: T;
@@ -93,6 +104,55 @@ export function createRepo(db: DatabaseSync) {
     setMark(placeId: string, mark: ManualMark | null, url: string | null) {
       if (!mark) db.prepare('DELETE FROM marks WHERE place_id = ?').run(placeId);
       else db.prepare('INSERT OR REPLACE INTO marks (place_id, mark, url, at) VALUES (?, ?, ?, ?)').run(placeId, mark, url, new Date().toISOString());
+    },
+
+    clients(): Client[] {
+      return db.prepare('SELECT data FROM clients ORDER BY created_at').all().map((row) => JSON.parse((row as { data: string }).data) as Client);
+    },
+    getClient(id: string): Client | null {
+      const row = db.prepare('SELECT data FROM clients WHERE id = ?').get(id) as { data: string } | undefined;
+      return row ? (JSON.parse(row.data) as Client) : null;
+    },
+    saveClient(client: Client) {
+      db.prepare('INSERT OR REPLACE INTO clients (id, data, created_at) VALUES (?, ?, ?)').run(client.id, JSON.stringify(client), client.createdAt);
+    },
+    /** Удаляет клиента и всё о нём, оставляя только отпечаток. */
+    deleteClient(client: Client, hashes: string[]) {
+      const ids = [client.lead.id, ...client.lead.aliases, ...(client.lead.osmId ? [client.lead.osmId] : [])];
+      transaction(() => {
+        db.prepare('DELETE FROM clients WHERE id = ?').run(client.id);
+        const insert = db.prepare('INSERT OR IGNORE INTO suppressed (hash) VALUES (?)');
+        for (const hash of hashes) insert.run(hash);
+        for (const id of ids) {
+          for (const table of ['places', 'website_checks', 'marks'] as const) {
+            db.prepare(`DELETE FROM ${table} WHERE ${table === 'places' ? 'id' : 'place_id'} = ?`).run(id);
+          }
+          // Кэш поиска с этим бизнесом: следующий поиск загрузит область заново.
+          db.prepare('DELETE FROM cache WHERE instr(data, ?) > 0').run(JSON.stringify(id));
+        }
+      });
+      // Удалённое не должно остаться в журнале записи.
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    },
+    suppressed(): Set<string> {
+      return new Set(db.prepare('SELECT hash FROM suppressed').all().map((row) => (row as { hash: string }).hash));
+    },
+
+    addUsage(row: UsageRow): number {
+      return Number(
+        db.prepare(
+          'INSERT INTO ai_usage (month, at, model, input_tokens, output_tokens, thought_tokens, cost_usd, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        ).run(row.at.slice(0, 7), row.at, row.model, row.inputTokens, row.outputTokens, row.thoughtTokens, row.costUsd, row.outcome).lastInsertRowid,
+      );
+    },
+    updateUsage(id: number, row: Omit<UsageRow, 'at' | 'model'>) {
+      db.prepare('UPDATE ai_usage SET input_tokens = ?, output_tokens = ?, thought_tokens = ?, cost_usd = ?, outcome = ? WHERE id = ?').run(
+        row.inputTokens, row.outputTokens, row.thoughtTokens, row.costUsd, row.outcome, id,
+      );
+    },
+    /** month: ГГГГ-ММ */
+    spent(month: string): number {
+      return (db.prepare('SELECT COALESCE(SUM(cost_usd), 0) AS usd FROM ai_usage WHERE month = ?').get(month) as { usd: number }).usd;
     },
 
     /** Все проверки и отметки. Их немного: они появляются только по действию пользователя. */

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { refreshClientLeads } from '@/lib/crm/actions.ts';
 import { evaluate } from '@/lib/leads/evaluate.ts';
 import { siteTargets } from '@/lib/website/classify.ts';
 import { app } from '@/lib/server/app.ts';
@@ -28,6 +29,7 @@ export const POST = route(
     );
     const history = repo.history();
     const leads = stored.map(({ place, isChain }) => evaluate(place, history, new Set(), isChain));
+    refreshClientLeads(repo, leads);
     return NextResponse.json({ leads, checked });
   },
 );

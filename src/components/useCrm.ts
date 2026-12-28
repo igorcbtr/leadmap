@@ -1,0 +1,125 @@
+'use client';
+
+// Клиенты: в личном режиме через сервер, в демо только в этом браузере.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { identityIndex, identityKeys } from '@/lib/crm/identity.ts';
+import { applyPatch, createClient, type Client, type Patch } from '@/lib/crm/model.ts';
+import { DEFAULT_SETTINGS, type Settings } from '@/lib/outreach/types.ts';
+import type { Lead } from '@/lib/types.ts';
+import { api } from './api.ts';
+
+const DEMO_KEY = 'leadmap.demo.crm';
+
+interface State {
+  clients: Client[];
+  settings: Settings;
+  /** Только демо: ключи удалённых бизнесов. На сервере вместо них хэши. */
+  removed: string[];
+}
+
+const EMPTY: State = { clients: [], settings: DEFAULT_SETTINGS, removed: [] };
+
+function readDemo(): State {
+  if (typeof window === 'undefined') return EMPTY;
+  try {
+    return { ...EMPTY, ...(JSON.parse(localStorage.getItem(DEMO_KEY) ?? '{}') as Partial<State>) };
+  } catch {
+    return EMPTY;
+  }
+}
+
+export function useCrm(demo: boolean) {
+  const [state, setState] = useState<State>(() => (demo ? readDemo() : EMPTY));
+  const [error, setError] = useState('');
+
+  /** Демо пишет в браузер, личный режим только обновляет картинку. */
+  const update = useCallback(
+    (change: (s: State) => State) =>
+      setState((old) => {
+        const next = change(old);
+        if (demo) localStorage.setItem(DEMO_KEY, JSON.stringify(next));
+        return next;
+      }),
+    [demo],
+  );
+  const put = useCallback(
+    (client: Client) =>
+      update((s) => ({
+        ...s,
+        clients: s.clients.some((c) => c.id === client.id) ? s.clients.map((c) => (c.id === client.id ? client : c)) : [...s.clients, client],
+      })),
+    [update],
+  );
+
+  const reload = useCallback(async () => {
+    if (demo) return;
+    try {
+      const data = await api<Omit<State, 'removed'>>('/api/clients');
+      setState({ ...data, removed: [] });
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [demo]);
+
+  useEffect(() => {
+    // Состояние меняется после ответа сервера, а не во время эффекта.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reload();
+  }, [reload]);
+
+  const find = useMemo(() => identityIndex(state.clients, (c) => c.lead), [state.clients]);
+
+  const isRemoved = useMemo(() => {
+    const removed = new Set(state.removed);
+    return (lead: Lead) => removed.size > 0 && identityKeys(lead, false).some((k) => removed.has(k));
+  }, [state.removed]);
+
+  const save = useCallback(
+    async (lead: Lead): Promise<Client> => {
+      const existing = find(lead);
+      if (existing) return existing;
+      const client = demo
+        ? createClient(lead, crypto.randomUUID(), new Date().toISOString())
+        : (await api<{ client: Client }>('/api/clients', { body: { placeId: lead.id } })).client;
+      put(client);
+      return client;
+    },
+    [demo, find, put],
+  );
+
+  const patch = useCallback(
+    async (id: string, change: Patch) => {
+      if (demo) {
+        update((s) => ({ ...s, clients: s.clients.map((c) => (c.id === id ? applyPatch(c, change, new Date().toISOString()) : c)) }));
+        return;
+      }
+      put((await api<{ client: Client }>(`/api/clients/${id}`, { method: 'PATCH', body: change })).client);
+    },
+    [demo, put, update],
+  );
+
+  const remove = useCallback(
+    async (client: Client) => {
+      if (!demo) await api(`/api/clients/${client.id}`, { method: 'DELETE' });
+      update((s) => ({
+        ...s,
+        clients: s.clients.filter((c) => c.id !== client.id),
+        removed: demo ? [...s.removed, ...identityKeys(client.lead, true)] : s.removed,
+      }));
+    },
+    [demo, update],
+  );
+
+  const saveSettings = useCallback(
+    async (settings: Settings) => {
+      if (!demo) await api('/api/settings', { method: 'PUT', body: settings });
+      update((s) => ({ ...s, settings }));
+    },
+    [demo, update],
+  );
+
+  return { demo, clients: state.clients, settings: state.settings, error, reload, find, isRemoved, save, patch, remove, saveSettings };
+}
+
+export type Crm = ReturnType<typeof useCrm>;

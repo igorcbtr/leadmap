@@ -1,5 +1,6 @@
 // Поиск как фоновая задача: сначала Overture (список сразу виден), потом сверка с OSM.
 import { randomUUID } from 'node:crypto';
+import { withoutSuppressed } from '../crm/fingerprint.ts';
 import type { Repo } from '../db/repo.ts';
 import { bboxAreaKm2, inGeometry } from '../geo.ts';
 import { ru } from '../i18n/ru.ts';
@@ -75,14 +76,14 @@ export function createSearchService(options: SearchOptions) {
     const version = await release(signal);
     const places = await options.overture.places(bbox, version, options.minConfidence, signal);
     signal.throwIfAborted();
-    repo.setCache(key, { release: version, places });
+    repo.setCache(key, { release: version, places: withoutSuppressed(repo, places) });
     const fetchedAt = repo.getCache(key, CACHE_MS)!.fetchedAt;
     Object.assign(job.snapshot, { release: version, fetchedAt: new Date(fetchedAt).toISOString() });
     return places;
   }
 
   function publish(job: Job, places: Place[]) {
-    job.leads = evaluateAll(places, repo.history());
+    job.leads = evaluateAll(withoutSuppressed(repo, places), repo.history());
     repo.savePlaces(job.leads.map((lead) => ({ place: strip(lead), isChain: lead.hidden.includes('chain') })));
     job.snapshot.version++;
   }
@@ -140,7 +141,7 @@ export function createSearchService(options: SearchOptions) {
         publish(job, base);
         let merged = base;
         job.snapshot.osm = await withOsm(job, base, inside, force, (places) => (merged = places));
-        repo.setCache(key, { places: merged, osm: job.snapshot.osm });
+        repo.setCache(key, { places: withoutSuppressed(repo, merged), osm: job.snapshot.osm });
       }
     } catch (error) {
       if (job.controller.signal.aborted) phase = 'cancelled';
@@ -195,6 +196,16 @@ export function createSearchService(options: SearchOptions) {
       const job = jobs.get(id);
       job?.controller.abort();
       return !!job;
+    },
+
+    /** Убирает удалённый бизнес из уже готовых списков. */
+    forget() {
+      for (const job of jobs.values()) {
+        const rest = withoutSuppressed(repo, job.leads);
+        if (rest.length === job.leads.length) continue;
+        job.leads = rest;
+        job.snapshot.version++;
+      }
     },
 
     wait: (id: string) => jobs.get(id)?.done ?? Promise.resolve(),

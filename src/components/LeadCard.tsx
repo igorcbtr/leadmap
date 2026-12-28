@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { evidenceText, ru } from '@/lib/i18n/ru.ts';
 import { categoryLabel } from '@/lib/leads/categories.ts';
+import type { Client } from '@/lib/crm/model.ts';
 import type { Contact, Lead, ManualMark } from '@/lib/types.ts';
 import { siteTargets } from '@/lib/website/classify.ts';
 import { normalizeUrl } from '@/lib/website/urls.ts';
@@ -14,6 +15,9 @@ interface Props {
   onClose: () => void;
   onMark: (mark: ManualMark | null, url?: string) => Promise<void>;
   onCheck: () => Promise<void>;
+  client: Client | null;
+  onSave: () => Promise<void>;
+  onOpenClient: (id: string) => void;
 }
 
 function Contacts({ title, items, href, demo }: { title: string; items: Contact[]; href: (v: string) => string | null; demo?: boolean }) {
@@ -49,7 +53,7 @@ export function googleMapsUrl(lead: Lead): string {
 }
 
 /** Родитель задаёт key={lead.id}, поэтому состояние формы не переезжает между бизнесами. */
-export function LeadCard({ lead, demo, onClose, onMark, onCheck }: Props) {
+export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave, onOpenClient }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -97,6 +101,27 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck }: Props) {
             {ru.hidden[reason]}
           </span>
         ))}
+      </div>
+
+      <div className="crm-box">
+        {client ? (
+          <>
+            <span>
+              {ru.crm.saved}: <strong>{ru.crm.stages[client.stage]}</strong>
+            </span>
+            {client.doNotContact && <span className="tag danger">{ru.crm.dnc}</span>}
+            <button type="button" onClick={() => onOpenClient(client.id)}>
+              {ru.crm.open}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="primary" disabled={!!busy} onClick={() => act('save', onSave)}>
+              {ru.crm.save}
+            </button>
+            <p className="muted small">{ru.crm.saveHint}</p>
+          </>
+        )}
       </div>
 
       <dl>
