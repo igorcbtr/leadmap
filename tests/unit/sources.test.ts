@@ -128,6 +128,11 @@ describe('Nominatim', () => {
     await over(fetchImpl).search('Chisinau, Botanica', 'en');
     expect(fetchImpl.mock.calls.map((c) => c[0].searchParams.get('q'))).toEqual(['Chisinau, Botanica', 'Chisinau', 'Botanica']);
   });
+  it('«St.» в начале названия города не считается улицей', async () => {
+    const fetchImpl = answering({ 'Nevsky, St. Petersburg': [] });
+    await over(fetchImpl).search('Nevsky, St. Petersburg');
+    expect(fetchImpl.mock.calls.map((c) => c[0].searchParams.get('q'))).toContain('St. Petersburg');
+  });
   it('город со страной и адрес с городом впереди лишних запросов не дают', async () => {
     for (const query of ['Кишинёв, Молдова', 'Кишинёв, ул. Пушкина 22', 'Кишинёв, ул. Пушкина, Молдова']) {
       const fetchImpl = answering({ [query]: [named] });

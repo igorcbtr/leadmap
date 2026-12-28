@@ -76,7 +76,8 @@ npm run build
 npm start                # open http://127.0.0.1:3000 and choose a password
 ```
 
-Stop with `Ctrl+C`. Your data is stored in `data/` next to the code. To try the demo instead:
+Stop with `Ctrl+C`. Your data is stored in `data/` next to the code. Forgot the password? Stop the app and run
+`npm run reset-password`: clients and settings stay. To try the demo instead:
 
 ```sh
 npm run build:demo

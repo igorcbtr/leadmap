@@ -15,6 +15,8 @@ const AROUND_METERS = 400;
 const DISTRICT = new Set(['suburb', 'borough', 'city_district', 'district', 'quarter', 'neighbourhood', 'county', 'state_district']);
 const SETTLEMENT = new Set(['city', 'town', 'village', 'hamlet', 'municipality']);
 const TRANSPORT = new Set(['station', 'halt', 'stop', 'platform', 'bus_stop', 'bus_station', 'tram_stop', 'aerodrome', 'terminal']);
+/** «St. Petersburg», «St Louis»: в начале это «святой», а не «street». */
+const SAINT = /^st\.?\s+/iu;
 /** Страна в конце запроса не город и не район. */
 const COUNTRY = /^((республика|republic of|republica) )?(молдова|молдавия|moldova|россия|russia|украина|ukraine|румыния|romania|românia|казахстан|kazakhstan|беларусь|белоруссия|belarus|грузия|georgia|армения|armenia|азербайджан|azerbaijan|узбекистан|uzbekistan|кыргызстан|киргизия|kyrgyzstan|таджикистан|tajikistan)$/iu;
 /** По этим словам первая часть запроса похожа на адрес, а не на район. */
@@ -155,7 +157,7 @@ export function createNominatim(options: {
   async function districtInCity(text: string, lang: UiLang, found: Area[]): Promise<Area[]> {
     const parts = text.split(',').map((part) => part.trim()).filter(Boolean);
     const country = parts.length > 1 && COUNTRY.test(parts.at(-1)!) ? parts.pop()! : null;
-    if (parts.length < 2 || parts.some((part) => STREET.test(part))) return [];
+    if (parts.length < 2 || parts.some((part) => STREET.test(part.replace(SAINT, '')))) return [];
     let [district, ...rest] = parts;
     if (rest.length === 1 && level(found, district) < level(found, rest[0])) [district, rest] = [rest[0], [district]];
     if (found.some((a) => answers(a, district))) return [];
