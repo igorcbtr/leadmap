@@ -225,7 +225,7 @@ textarea { resize: vertical; }
 .service .field { width: 100%; }
 .preview { width: 100%; height: 560px; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
 .preview iframe { display: block; width: 100%; height: 100%; border: 0; transform-origin: 0 0; background: #fff; }
-.preview.narrow { width: min(375px, 100%); }
+.preview.narrow { width: min(375px, 100%); justify-self: center; }
 .crm-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 
 @media (max-width: 1100px) {

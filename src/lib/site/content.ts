@@ -1,4 +1,5 @@
 // Черновик по шаблону: заготовки разделов, которые владелец заполнит сам. Никаких выдуманных фактов.
+import { quoted } from '../outreach/templates.ts';
 import type { Lang } from '../outreach/types.ts';
 import type { Lead } from '../types.ts';
 import type { SiteContent, SiteDraft, SiteTemplate } from './schema.ts';
@@ -39,8 +40,8 @@ const BY_GROUP: Record<string, Section[]> = {
 };
 
 const WORDS: Record<Lang, { about: (name: string) => string; cta: string }> = {
-  ru: { about: (name) => `Здесь будет короткий рассказ о «${name}»: чем вы занимаетесь и что важно знать клиенту.`, cta: 'Связаться' },
-  ro: { about: (name) => `Aici va fi o scurtă prezentare „${name}”: cu ce vă ocupați și ce trebuie să știe clientul.`, cta: 'Contactați-ne' },
+  ru: { about: (name) => `Здесь будет короткий рассказ о ${quoted(name, 'ru')}: чем вы занимаетесь и что важно знать клиенту.`, cta: 'Связаться' },
+  ro: { about: (name) => `Aici va fi o scurtă prezentare ${quoted(name, 'ro')}: cu ce vă ocupați și ce trebuie să știe clientul.`, cta: 'Contactați-ne' },
   en: { about: (name) => `A short story about ${name} will go here: what you do and what a client should know.`, cta: 'Contact us' },
 };
 

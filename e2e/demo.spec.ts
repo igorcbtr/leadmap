@@ -114,9 +114,20 @@ test('клавиатура: стрелки по списку', async ({ page }) 
 });
 
 test('изменения и чужие сервисы в демо закрыты', async ({ request }) => {
-  for (const [url, data] of [['/api/check', { ids: ['demo-01'] }], ['/api/mark', { id: 'demo-01', mark: 'no_site' }], ['/api/auth/setup', { password: 'x'.repeat(10) }]] as const) {
-    expect((await request.post(url, { data })).status()).toBe(403);
+  for (const [url, data] of [
+    ['/api/check', { ids: ['demo-01'] }],
+    ['/api/mark', { id: 'demo-01', mark: 'no_site' }],
+    ['/api/auth/setup', { password: 'x'.repeat(10) }],
+    ['/api/clients', { placeId: 'demo-01' }],
+    ['/api/texts', { clientId: 'x', kind: 'message', lang: 'ru', ai: true }],
+    ['/api/draft', { clientId: 'x', lang: 'ru', ai: true }],
+  ] as const) {
+    expect((await request.post(url, { data })).status(), url).toBe(403);
   }
+  expect((await request.patch('/api/clients/x', { data: { notes: 'a' } })).status()).toBe(403);
+  expect((await request.delete('/api/clients/x')).status()).toBe(403);
+  expect((await request.put('/api/settings', { data: {} })).status()).toBe(403);
+  for (const url of ['/api/clients', '/api/clients/export']) expect((await request.get(url)).status(), url).toBe(403);
 });
 
 test.describe('телефон 375 px', () => {

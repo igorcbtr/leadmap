@@ -54,6 +54,7 @@ export function ProfileSettings({ crm }: { crm: Crm }) {
             <input name="limit" type="number" min={0} max={1000} step="0.5" defaultValue={aiLimitUsd} />
           </label>
         )}
+        {!crm.demo && crm.ai && <p className="muted small">{ru.crm.aiSpent(crm.ai.spentUsd.toFixed(4))}</p>}
         <div className="actions">
           <button className="primary">{ru.crm.saveProfile}</button>
           <span role="status" className="muted small">

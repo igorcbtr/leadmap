@@ -67,6 +67,13 @@ describe('шаблоны', () => {
   });
 });
 
+describe('кавычки', () => {
+  it('вложенные становятся кавычками второго уровня', () => {
+    expect(templateText(lead({ name: 'Салон «Роза»' }), 'message', 'ru', sender).headline).toBe('Сайт для «Салон „Роза“»');
+    expect(templateText(lead({ name: 'Aurora' }), 'message', 'ro', sender).headline).toBe('Un site pentru „Aurora”');
+  });
+});
+
 describe('листовка', () => {
   it('QR ведёт на сайт, телефон или почту; разметка экранирована и без скриптов', () => {
     expect(qrTarget(sender)).toBe('https://portfolio.example/');
