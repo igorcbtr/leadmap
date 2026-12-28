@@ -15,6 +15,8 @@ const AROUND_METERS = 400;
 const DISTRICT = new Set(['suburb', 'borough', 'city_district', 'district', 'quarter', 'neighbourhood', 'county', 'state_district']);
 const SETTLEMENT = new Set(['city', 'town', 'village', 'hamlet', 'municipality']);
 const TRANSPORT = new Set(['station', 'halt', 'stop', 'platform', 'bus_stop', 'bus_station', 'tram_stop', 'aerodrome', 'terminal']);
+/** Страна в конце запроса не город и не район. */
+const COUNTRY = /^((республика|republic of|republica) )?(молдова|молдавия|moldova|россия|russia|украина|ukraine|румыния|romania|românia|казахстан|kazakhstan|беларусь|белоруссия|belarus|грузия|georgia|армения|armenia|азербайджан|azerbaijan|узбекистан|uzbekistan|кыргызстан|киргизия|kyrgyzstan|таджикистан|tajikistan)$/iu;
 /** По этим словам первая часть запроса похожа на адрес, а не на район. */
 const STREET = /\d|(^|\s)(улица|ул|проспект|пр|бульвар|переулок|шоссе|площадь|strada|str|bd|bulevardul|soseaua|calea|street|st|avenue|ave|road|rd)(\.|\s|$)/iu;
 
@@ -54,8 +56,29 @@ const isPlace = (area: Area) => !area.transport && (DISTRICT.has(area.kind) || S
 /** Районы и населённые пункты выше, остановки и вокзалы ниже всего остального. */
 const rank = (area: Area) => (isPlace(area) ? 0 : area.transport ? 2 : 1);
 
+/** Начала значимых слов без диакритики: «Кишинёв», «Кишинэу» и «Chișinău», «Chisinau» сходятся. */
 const stems = (text: string) =>
-  (text.toLowerCase().replace(/ё/g, 'е').match(/\p{L}{4,}/gu) ?? []).filter((w) => !/^(райо|сект|sect)/.test(w)).map((w) => w.slice(0, 4));
+  (text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}{4,}/gu) ?? [])
+    .filter((w) => !/^(раио|сект|sect|муни|muni|горо|окру)/.test(w))
+    .map((w) => w.slice(0, 4));
+
+/**
+ * Насколько высоко в адресах найденного стоит это название: 0 у страны, чем больше, тем мельче.
+ * Часть адреса должна целиком состоять из слов запроса («муниципий Кишинэу», но не «Центральный округ»).
+ */
+function level(found: Area[], part: string): number {
+  const wanted = stems(part);
+  return Math.min(
+    Infinity,
+    ...found.map((area) => {
+      const i = area.name.split(',').reverse().findIndex((piece) => {
+        const words = stems(piece);
+        return words.length > 0 && words.every((word) => wanted.includes(word));
+      });
+      return i < 0 ? Infinity : i;
+    }),
+  );
+}
 
 /**
  * Найден ли сам район: район с границей или населённый пункт с этим названием. Точки-кварталы
@@ -125,13 +148,19 @@ export function createNominatim(options: {
   }
 
   /**
-   * «Ботаника, Кишинёв» Nominatim понимает как вокзал: в OSM район называется «сектор Ботаника».
-   * Тогда находим город и ищем первую часть внутри него. Это не больше двух запросов сверху.
+   * «Ботаника, Кишинёв» и «Кишинёв, Ботаника» Nominatim понимает как вокзал: в OSM район называется
+   * «сектор Ботаника». Тогда находим город и ищем район внутри него. Это не больше двух запросов сверху.
+   * Где город, а где район, видно по адресам уже найденного: город стоит в них выше.
    */
   async function districtInCity(text: string, lang: UiLang, found: Area[]): Promise<Area[]> {
-    const [district, ...rest] = text.split(',').map((part) => part.trim());
-    if (!district || !rest.some(Boolean) || STREET.test(district) || found.some((a) => answers(a, district))) return [];
-    const city = (await request(rest.filter(Boolean).join(', '), lang)).find((a) => SETTLEMENT.has(a.kind));
+    const parts = text.split(',').map((part) => part.trim()).filter(Boolean);
+    const country = parts.length > 1 && COUNTRY.test(parts.at(-1)!) ? parts.pop()! : null;
+    if (parts.length < 2 || parts.some((part) => STREET.test(part))) return [];
+    let [district, ...rest] = parts;
+    if (rest.length === 1 && level(found, district) < level(found, rest[0])) [district, rest] = [rest[0], [district]];
+    if (found.some((a) => answers(a, district))) return [];
+    const cityQuery = [...rest, ...(country ? [country] : [])].join(', ');
+    const city = (await request(cityQuery, lang)).find((a) => SETTLEMENT.has(a.kind));
     if (!city) return [];
     return (await request(district, lang, city.bbox)).filter(isPlace);
   }

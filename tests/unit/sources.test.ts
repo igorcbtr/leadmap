@@ -108,6 +108,33 @@ describe('Nominatim', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(fetchImpl.mock.calls[2][0].searchParams.get('viewbox')).toBe('28.7,46.9,29,47.1');
   });
+  // Так отвечает настоящий сервер на оба порядка: вокзал, названный как город.
+  const named = { ...station, display_name: 'Кишинёв, улица Вокзальная аллея, Кишинэу, Сектор Чентру, муниципий Кишинэу, MD-2000, Молдова' };
+  const city = { ...result, display_name: 'Кишинэу, муниципий Кишинэу, Молдова' };
+  it.each([
+    ['Ботаника, Кишинёв', 'Кишинёв'],
+    ['Кишинёв, Ботаника', 'Кишинёв'],
+    ['Кишинёв, Ботаника, Молдова', 'Кишинёв, Молдова'],
+    ['Ботаника, Кишинёв, Молдова', 'Кишинёв, Молдова'],
+  ])('порядок слов не важен: %s', async (query, cityQuery) => {
+    const fetchImpl = answering({ [query]: [named], [cityQuery]: [city], 'Ботаника в рамке': [sector] });
+    const areas = await over(fetchImpl).search(query);
+    expect(areas[0].name).toBe('Сектор Ботаника');
+    expect(fetchImpl.mock.calls.map((c) => c[0].searchParams.get('q'))).toEqual([query, cityQuery, 'Ботаника']);
+  });
+  it('латиница без диакритики тоже узнаёт город', async () => {
+    const found = { ...named, display_name: 'Chișinău, Aleea Gării, Chișinău, Centru Sector, Chișinău Municipality, Moldova' };
+    const fetchImpl = answering({ 'Chisinau, Botanica': [found], Chisinau: [city], 'Botanica в рамке': [sector] });
+    await over(fetchImpl).search('Chisinau, Botanica', 'en');
+    expect(fetchImpl.mock.calls.map((c) => c[0].searchParams.get('q'))).toEqual(['Chisinau, Botanica', 'Chisinau', 'Botanica']);
+  });
+  it('город со страной и адрес с городом впереди лишних запросов не дают', async () => {
+    for (const query of ['Кишинёв, Молдова', 'Кишинёв, ул. Пушкина 22', 'Кишинёв, ул. Пушкина, Молдова']) {
+      const fetchImpl = answering({ [query]: [named] });
+      await over(fetchImpl).search(query);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
   it('запасных запросов нет, когда район найден или это адрес', async () => {
     for (const [query, answer] of [['Медеуский район, Алматы', sector], ['Armeneasca 5, Chisinau', station], ['str. Columna, Chisinau', station]] as const) {
       const fetchImpl = answering({ [query]: [answer] });
