@@ -137,7 +137,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
     for (let i = from; i < filtered.length && ids.length < CHECK_LIMIT; i++) {
       const lead = filtered[i];
       const t = siteTargets(lead);
-      if ((t.own.length || t.emailDomains.length) && !(lead.checkedAt && lead.checkedAt > recent)) ids.push(lead.id);
+      if ((t.own.length || t.emailDomains.length || t.nameDomains.length) && !(lead.checkedAt && lead.checkedAt > recent)) ids.push(lead.id);
     }
     return ids;
   }, [filtered, visible, now]);

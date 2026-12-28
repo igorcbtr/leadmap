@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evidenceText } from '@/lib/i18n/ru.ts';
 import type { WebsiteCheck } from '@/lib/types.ts';
-import { classify } from '@/lib/website/classify.ts';
+import { classify, siteTargets } from '@/lib/website/classify.ts';
 import { normalizeUrl, ownEmailDomain, urlKind } from '@/lib/website/urls.ts';
 import { contact, place } from './helpers.ts';
 
@@ -10,6 +10,25 @@ const check = (url: string, outcome: WebsiteCheck['outcome'], day: number, hour 
 });
 const site = place({ websites: [contact('https://aurora.example')] });
 const url = 'https://aurora.example/';
+
+describe('домен в названии и чужие площадки', () => {
+  const social = [contact('https://instagram.com/a')];
+  it('до проверки объясняет признак и не называет бизнес «только соцсети»', () => {
+    const result = classify(place({ name: '777TestWash.md', socials: social }));
+    expect(result.status).toBe('UNKNOWN');
+    expect(result.evidence.map((e) => e.code)).toContain('nameDomain');
+  });
+  it('живой ответ значит, что сайт есть', () => {
+    const check = { url: 'https://777testwash.md/', outcome: 'ok' as const, detail: '', at: '2026-12-01T00:00:00Z' };
+    expect(classify(place({ name: '777TestWash.md', socials: social }), [check]).status).toBe('HAS_SITE');
+  });
+  it('площадки из названия и сокращения доменом не считаются', () => {
+    for (const name of ['Магазин 999.md', 'S.R.L. Ion', 'Bloc nr.1']) expect(siteTargets(place({ name })).nameDomains).toEqual([]);
+  });
+  it.each(['https://b1.alteg.io/company/1', 'https://blinq.me/x', 'https://online.anyflip.com/x/'])('%s не свой сайт', (url) => {
+    expect(classify(place({ websites: [contact(url)] })).status).toBe('SOCIAL_ONLY');
+  });
+});
 
 describe('urls', () => {
   it('отличает свой сайт от соцсетей и площадок', () => {

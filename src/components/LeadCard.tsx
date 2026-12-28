@@ -55,7 +55,7 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck }: Props) {
   const [error, setError] = useState('');
   const [url, setUrl] = useState('');
   const targets = siteTargets(lead);
-  const checkable = targets.own.length > 0 || targets.emailDomains.length > 0;
+  const checkable = targets.own.length > 0 || targets.emailDomains.length > 0 || targets.nameDomains.length > 0;
 
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
 

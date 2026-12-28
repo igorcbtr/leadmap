@@ -16,7 +16,7 @@ export const POST = route(
     const stored = ids.map((id) => repo.getPlace(id)).filter((p) => p !== null);
     const queue = stored.filter(({ place }) => {
       const targets = siteTargets(place);
-      return targets.own.length || targets.emailDomains.length;
+      return targets.own.length || targets.emailDomains.length || targets.nameDomains.length;
     });
     const checked = queue.length;
     await Promise.all(

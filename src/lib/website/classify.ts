@@ -1,6 +1,6 @@
 // Статус сайта. Чистая функция: всё, что она знает, приходит аргументами.
 import type { Evidence, Mark, Place, SiteStatus, WebsiteCheck } from '../types.ts';
-import { hostOf, normalizeUrl, ownEmailDomain, urlKind } from './urls.ts';
+import { hostOf, normalizeUrl, nameDomains, ownEmailDomain, urlKind } from './urls.ts';
 
 /** Два отказа с такой разницей во времени считаются доказательством, что сайт не работает. */
 export const BROKEN_GAP_MS = 24 * 60 * 60 * 1000;
@@ -15,9 +15,11 @@ export interface SiteTargets {
   social: string[];
   platform: string[];
   emailDomains: string[];
+  /** Домены из названия, которых нет среди доменов почты. */
+  nameDomains: string[];
 }
 
-export function siteTargets(place: Pick<Place, 'websites' | 'socials' | 'emails'>): SiteTargets {
+export function siteTargets(place: Pick<Place, 'name' | 'websites' | 'socials' | 'emails'>): SiteTargets {
   const own = new Set<string>();
   const social = new Set<string>();
   const platform = new Set<string>();
@@ -31,7 +33,9 @@ export function siteTargets(place: Pick<Place, 'websites' | 'socials' | 'emails'
     const domain = ownEmailDomain(value);
     if (domain) emailDomains.add(domain);
   }
-  return { own: [...own], social: [...social], platform: [...platform], emailDomains: [...emailDomains] };
+  return { own: [...own], social: [...social], platform: [...platform], emailDomains: [...emailDomains],
+    nameDomains: nameDomains(place.name).filter((d) => !emailDomains.has(d)),
+  };
 }
 
 export type CheckVerdict = 'alive' | 'broken' | 'failed_once' | 'unverified' | 'unchecked';
@@ -79,20 +83,24 @@ export function classify(place: Place, checks: WebsiteCheck[] = [], mark: Mark |
     return { status: working ? 'HAS_SITE' : 'SITE_BROKEN', evidence };
   }
 
-  // Сайт на домене почты: считается только после живого ответа.
-  let emailUnknown = false;
-  for (const domain of targets.emailDomains) {
+  // Сайт на домене из почты или названия: считается только после живого ответа.
+  let guessUnknown = false;
+  const guesses = [
+    ...targets.emailDomains.map((domain) => ({ domain, from: 'email' as const })),
+    ...targets.nameDomains.map((domain) => ({ domain, from: 'name' as const })),
+  ];
+  for (const { domain, from } of guesses) {
     const results = [`https://${domain}/`, `http://${domain}/`].map((url) => checkVerdict(checksFor(url)));
     const alive = results.find((r) => r.verdict === 'alive');
-    if (alive) return { status: 'HAS_SITE', evidence: [{ code: 'emailSiteAlive', params: { host: domain }, at: alive.at }] };
+    if (alive) return { status: 'HAS_SITE', evidence: [{ code: `${from}SiteAlive`, params: { host: domain }, at: alive.at }] };
     const tried = results.find((r) => r.verdict === 'unverified');
     // Если хоть один из адресов домена «не удалось проверить», о домене ничего не известно.
     const dead = tried ? undefined : results.find((r) => r.verdict === 'broken' || r.verdict === 'failed_once');
     if (dead) {
-      evidence.push({ code: 'emailSiteDead', params: { host: domain }, at: dead.at });
+      evidence.push({ code: `${from}SiteDead`, params: { host: domain }, at: dead.at });
     } else {
-      emailUnknown = true;
-      evidence.push({ code: tried ? 'emailSiteUnverified' : 'emailDomain', params: { host: domain }, at: tried?.at });
+      guessUnknown = true;
+      evidence.push({ code: tried ? `${from}SiteUnverified` : `${from}Domain`, params: { host: domain }, at: tried?.at });
     }
   }
 
@@ -100,13 +108,14 @@ export function classify(place: Place, checks: WebsiteCheck[] = [], mark: Mark |
     const hosts = [...new Set([...targets.social, ...targets.platform].map(hostOf))].slice(0, 4).join(', ');
     evidence.unshift({ code: 'onlySocial', params: { hosts } });
     if (place.osmId) evidence.push({ code: 'osmNoSite' });
-    return { status: 'SOCIAL_ONLY', evidence };
+    // Пока найденный домен не проверен, «только соцсети» утверждать нельзя.
+    return { status: guessUnknown ? 'UNKNOWN' : 'SOCIAL_ONLY', evidence };
   }
 
   evidence.unshift({ code: 'noSiteField' });
   if (place.osmId && place.sources.some((s) => s !== 'OSM')) {
     evidence.push({ code: 'osmNoSite' });
-    if (!emailUnknown) return { status: 'LIKELY_NO_SITE', evidence };
+    if (!guessUnknown) return { status: 'LIKELY_NO_SITE', evidence };
   } else {
     evidence.push({ code: place.osmId ? 'osmOnly' : 'osmNotMatched' });
   }

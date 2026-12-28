@@ -17,6 +17,13 @@ const PLATFORM = [
   'ozon.ru', 'wildberries.ru', 'kaspi.kz', 'prom.ua', 'bit.ly', 'tinyurl.com', '4sq.com', 'foursquare.com',
   'wikipedia.org', 'yelp.com', 'glovoapp.com', 'wolt.com', 'parkopedia.com', 'zoon.ru', 'yell.ru', 'avito.ru',
   'krisha.kz', 'profi.ru', 'yclients.com', 'dikidi.net', 'dikidi.ru', 'eda.yandex',
+  // Онлайн-запись, меню и визитки.
+  'alteg.io', 'altegio.me', 'blinq.me', 'choiceqr.com', 'otoqr.app', 'menusa.app', 'meniu.digital', 'meniudigital.ro',
+  'uds.app', 'profeat.site', 'fresha.com', 'booksy.com', 'setmore.com', 'calendly.com', 'onelink.to', 'qrcodes.pro',
+  'mrqz.me', 'mst.link', 'goo.su', 'clck.ru',
+  // Площадки с файлами, формами и витринами.
+  'anyflip.com', 'publuu.com', 'acrobat.adobe.com', 'jotform.com', 'typeform.com', 'apps.apple.com', 'soundcloud.com',
+  'boosty.to', 'thepictaram.club', 'all.biz', 'prom.md', 'livra.md', 'etsy.com',
 ];
 
 const FREE_MAIL = new Set([
@@ -55,6 +62,18 @@ export function urlKind(url: string): UrlKind {
   if (matches(host, SOCIAL)) return 'social';
   if (matches(host, PLATFORM)) return 'platform';
   return 'own';
+}
+
+// Домен, написанный латиницей прямо в названии: «777TestWash.md».
+const NAME_DOMAIN = /(?<![\p{L}\p{N}@.-])(?:[a-z0-9-]+\.)+(?:md|ru|ro|ua|kz|by|com|net|org|info|biz|su|uz|am|ge|az|kg|tj)(?![\p{L}\p{N}])/giu;
+
+/** Домены из названия бизнеса, по которым можно искать сайт. */
+export function nameDomains(name: string): string[] {
+  const found = (name.match(NAME_DOMAIN) ?? []).map((d) => d.toLowerCase().replace(/^www\./, ''));
+  return [...new Set(found)].filter((d) => {
+    const url = normalizeUrl(d);
+    return !!url && urlKind(url) === 'own';
+  });
 }
 
 /** Домен почты, по которому можно искать сайт: не бесплатный ящик и не площадка. */

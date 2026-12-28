@@ -60,7 +60,7 @@ export function createProber(options: SafeFetchOptions) {
     const checks: WebsiteCheck[] = [];
     for (const url of targets.own.slice(0, MAX_URLS_PER_PLACE)) checks.push(await probeSite(url));
     if (targets.own.length) return checks;
-    for (const domain of targets.emailDomains.slice(0, MAX_URLS_PER_PLACE)) {
+    for (const domain of [...targets.emailDomains, ...targets.nameDomains].slice(0, MAX_URLS_PER_PLACE)) {
       const secure = await probe(`https://${domain}/`);
       checks.push(secure);
       if (secure.outcome !== 'ok') checks.push(await probe(`http://${domain}/`));
