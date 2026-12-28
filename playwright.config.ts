@@ -7,6 +7,7 @@ import { defineConfig } from '@playwright/test';
 const temp = () => mkdtempSync(path.join(tmpdir(), 'leadmap-e2e-'));
 const dataDir = temp();
 process.env.LEADMAP_E2E_CRM_DIR ??= temp();
+const hydrationDir = temp();
 const server = (port: number, env: Record<string, string>) => ({
   command: `npx next start -H 127.0.0.1 -p ${port}`,
   url: `http://127.0.0.1:${port}/icon.svg`,
@@ -25,14 +26,16 @@ export default defineConfig({
   // Установленный Chrome; без него: npx playwright install chromium и убрать channel.
   use: { channel: 'chrome', viewport: { width: 1440, height: 900 } },
   projects: [
-    { name: 'demo', testMatch: /demo(-crm)?\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3101' } },
+    { name: 'demo', testMatch: /demo(-crm|-hydration)?\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3101' } },
     { name: 'private', testMatch: 'private.spec.ts', use: { baseURL: 'http://127.0.0.1:3102' } },
     { name: 'private-crm', testMatch: 'private-crm.spec.ts', use: { baseURL: 'http://127.0.0.1:3103' } },
+    { name: 'private-hydration', testMatch: 'private-hydration.spec.ts', use: { baseURL: 'http://127.0.0.1:3104' } },
   ],
   // Геокодер личного режима направлен в закрытый порт: тесты никуда не ходят.
   webServer: [
     server(3101, { APP_MODE: 'demo' }),
     server(3102, offline(dataDir)),
     server(3103, offline(process.env.LEADMAP_E2E_CRM_DIR)),
+    server(3104, offline(hydrationDir)),
   ],
 });

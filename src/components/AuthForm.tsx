@@ -5,10 +5,12 @@ import { ru } from '@/lib/i18n/ru.ts';
 import { api } from './api.ts';
 import { Logo } from './Logo.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
+import { useReady } from './useReady.ts';
 
 export default function AuthForm({ setup }: { setup: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const ready = useReady();
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,7 +35,7 @@ export default function AuthForm({ setup }: { setup: boolean }) {
       <div className="auth-theme">
         <ThemeToggle />
       </div>
-      <form className="auth-card" onSubmit={submit} noValidate>
+      <form className="auth-card" method="post" onSubmit={submit} noValidate>
         <Logo />
         <h1>{setup ? ru.auth.setupTitle : ru.auth.loginTitle}</h1>
         {setup && <p className="muted">{ru.auth.setupHint}</p>}
@@ -50,7 +52,7 @@ export default function AuthForm({ setup }: { setup: boolean }) {
         <p className="error" role="alert">
           {error}
         </p>
-        <button className="primary" disabled={busy}>
+        <button className="primary" disabled={!ready || busy}>
           {setup ? ru.auth.create : ru.auth.enter}
         </button>
       </form>

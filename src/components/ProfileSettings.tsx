@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { settingsSchema } from '@/lib/crm/schema.ts';
 import { ru } from '@/lib/i18n/ru.ts';
 import type { Crm } from './useCrm.ts';
+import { useReady } from './useReady.ts';
 
 export function ProfileSettings({ crm }: { crm: Crm }) {
   const [message, setMessage] = useState('');
+  const ready = useReady();
   const { sender, aiLimitUsd } = crm.settings;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -30,7 +32,7 @@ export function ProfileSettings({ crm }: { crm: Crm }) {
     <details className="profile">
       <summary>{ru.crm.profile}</summary>
       {/* key: поля перечитываются, когда настройки пришли с сервера. */}
-      <form key={JSON.stringify(crm.settings)} onSubmit={submit} noValidate>
+      <form key={JSON.stringify(crm.settings)} method="post" onSubmit={submit} noValidate>
         <p className="muted small">{ru.crm.profileHint}</p>
         <label className="field">
           {ru.crm.senderName}
@@ -56,7 +58,7 @@ export function ProfileSettings({ crm }: { crm: Crm }) {
         )}
         {!crm.demo && crm.ai && <p className="muted small">{ru.crm.aiSpent(crm.ai.spentUsd.toFixed(4))}</p>}
         <div className="actions">
-          <button className="primary">{ru.crm.saveProfile}</button>
+          <button className="primary" disabled={!ready}>{ru.crm.saveProfile}</button>
           <span role="status" className="muted small">
             {message}
           </span>

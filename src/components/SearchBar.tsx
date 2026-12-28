@@ -4,14 +4,16 @@ import { useRef, useState } from 'react';
 import { ru } from '@/lib/i18n/ru.ts';
 import type { Area } from '@/lib/types.ts';
 import { api } from './api.ts';
+import { useReady } from './useReady.ts';
 
 /** Поиск места только по нажатию «Найти»: подсказок при наборе нет, этого требуют правила Nominatim. */
 export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area) => void }) {
-  const [query, setQuery] = useState('');
   const [choices, setChoices] = useState<Area[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  // Поле неуправляемое: набранное до загрузки кода страницы остаётся в нём.
   const input = useRef<HTMLInputElement>(null);
+  const ready = useReady();
 
   function pick(area: Area) {
     setChoices([]);
@@ -20,6 +22,7 @@ export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    const query = input.current!.value;
     if (busy || query.trim().length < 2) return;
     setBusy(true);
     setChoices([]);
@@ -48,21 +51,19 @@ export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area
         input.current?.focus();
       }}
     >
-      <form role="search" onSubmit={submit}>
+      <form role="search" method="post" onSubmit={submit}>
         <label htmlFor="place" className="sr-only">
           {ru.search.label}
         </label>
         <input
           id="place"
           ref={input}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
           placeholder={demo ? ru.search.demoPlaceholder : ru.search.placeholder}
           autoComplete="off"
           enterKeyHint="search"
           maxLength={200}
         />
-        <button className="primary" disabled={busy}>
+        <button className="primary" disabled={!ready || busy}>
           {ru.search.submit}
         </button>
       </form>

@@ -12,6 +12,8 @@ test('первый пароль, вход, выход и ограничение 
   await expect(page).toHaveURL(/\/setup$/);
   await page.getByLabel('Пароль', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Пароль ещё раз').fill('different-one');
+  // Кнопка включается, когда страница готова принимать нажатия.
+  await expect(page.getByRole('button', { name: 'Сохранить и войти' })).toBeEnabled();
   await page.getByRole('button', { name: 'Сохранить и войти' }).click();
   await expect(page.locator('p[role="alert"]')).toHaveText('Пароли не совпадают.');
   await page.getByLabel('Пароль ещё раз').fill(PASSWORD);
