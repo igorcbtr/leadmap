@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { identityIndex, identityKeys } from '@/lib/crm/identity.ts';
 import { applyPatch, createClient, type Client, type Patch } from '@/lib/crm/model.ts';
+import { templateDraft } from '@/lib/site/content.ts';
+import type { SiteDraft } from '@/lib/site/schema.ts';
 import { templateText } from '@/lib/outreach/templates.ts';
 import { DEFAULT_SETTINGS, type AiStatus, type Lang, type OutreachText, type Settings, type TextKind } from '@/lib/outreach/types.ts';
 import type { Lead } from '@/lib/types.ts';
@@ -132,7 +134,22 @@ export function useCrm(demo: boolean) {
     [demo, state.settings.sender, update],
   );
 
-  return { demo, ai: state.ai, generate, clients: state.clients, settings: state.settings, error, reload, find, isRemoved, save, patch, remove, saveSettings };
+  const makeDraft = useCallback(
+    async (client: Client, lang: Lang, useAi: boolean): Promise<{ draft: SiteDraft; notice?: string }> => {
+      if (demo) {
+        const draft = templateDraft(client.lead, lang, client.draft?.template);
+        await patch(client.id, { draft });
+        return { draft };
+      }
+      const result = await api<{ client: Client; notice?: string; ai: AiStatus }>('/api/draft', { body: { clientId: client.id, lang, ai: useAi } });
+      update((s) => ({ ...s, ai: result.ai }));
+      put(result.client);
+      return { draft: result.client.draft!, notice: result.notice };
+    },
+    [demo, patch, put, update],
+  );
+
+  return { demo, ai: state.ai, generate, makeDraft, clients: state.clients, settings: state.settings, error, reload, find, isRemoved, save, patch, remove, saveSettings };
 }
 
 export type Crm = ReturnType<typeof useCrm>;

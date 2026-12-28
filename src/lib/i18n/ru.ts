@@ -3,6 +3,7 @@ import type { HistoryKind, Stage } from '../crm/model.ts';
 import type { ChannelKind } from '../outreach/channels.ts';
 import type { AiFailure } from '../outreach/gemini.ts';
 import type { Lang, TextKind } from '../outreach/types.ts';
+import type { SiteTemplate } from '../site/schema.ts';
 import type { Evidence, HiddenReason, ManualMark, SiteStatus } from '../types.ts';
 
 const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');
@@ -312,6 +313,35 @@ export const ru = {
       invalid: 'Ответ Gemini не прошёл проверку. Показан шаблон.',
       error: 'Не удалось связаться с Gemini. Проверьте ключ, название модели и интернет. Показан шаблон.',
     } satisfies Record<AiFailure, string>,
+  },
+  site: {
+    title: 'Черновик сайта',
+    lang: 'Язык сайта',
+    template: 'Сделать черновик по шаблону',
+    again: 'Сделать заново по шаблону',
+    ai: 'Тексты от Gemini',
+    hint: 'Одна страница с контактами из карточки и пометкой «неофициальный концепт». Отзывов, цен и других выдуманных фактов в ней нет.',
+    againHint: 'Кнопки «заново» и «Gemini» заменяют ваши правки новыми текстами.',
+    byAi: 'Тексты написал Gemini. Перечитайте их.',
+    design: 'Оформление',
+    templates: { classic: 'Классика', split: 'Две колонки', bold: 'Крупный' } satisfies Record<SiteTemplate, string>,
+    textsTitle: 'Тексты на странице',
+    headline: 'Заголовок',
+    subheadline: 'Подзаголовок',
+    about: 'О компании',
+    sectionTitle: (n: number) => `Раздел ${n}: название`,
+    sectionText: (n: number) => `Раздел ${n}: текст`,
+    removeSection: (n: number) => `Убрать раздел ${n}`,
+    addSection: 'Добавить раздел',
+    newSection: 'Новый раздел',
+    cta: 'Надпись на кнопке',
+    save: 'Сохранить черновик',
+    export: 'Скачать HTML',
+    previewSize: 'Размер предпросмотра',
+    phone: 'Телефон',
+    computer: 'Компьютер',
+    preview: 'Предпросмотр сайта',
+    invalid: 'Не сохранено: заполните заголовок, надпись на кнопке и названия разделов.',
   },
   today: {
     title: 'Сегодня',

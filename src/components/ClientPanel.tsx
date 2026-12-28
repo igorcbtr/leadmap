@@ -6,6 +6,7 @@ import { ru } from '@/lib/i18n/ru.ts';
 import { categoryLabel } from '@/lib/leads/categories.ts';
 import { formatDate } from './Clients.tsx';
 import { ContactActions } from './ContactActions.tsx';
+import { SiteEditor } from './SiteEditor.tsx';
 import { StatusBadge } from './status.tsx';
 import { TextsPanel } from './TextsPanel.tsx';
 import type { Crm } from './useCrm.ts';
@@ -172,6 +173,11 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
       <section aria-labelledby="texts-title">
         <h3 id="texts-title">{ru.texts.title}</h3>
         {client.doNotContact ? <p className="error">{ru.texts.blocked}</p> : <TextsPanel crm={crm} client={client} />}
+      </section>
+
+      <section aria-labelledby="site-title">
+        <h3 id="site-title">{ru.site.title}</h3>
+        {client.doNotContact ? <p className="error">{ru.texts.blocked}</p> : <SiteEditor crm={crm} client={client} />}
       </section>
 
       <details>
