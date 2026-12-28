@@ -26,7 +26,7 @@ export default defineConfig({
   // Установленный Chrome; без него: npx playwright install chromium и убрать channel.
   use: { channel: 'chrome', viewport: { width: 1440, height: 900 }, locale: 'ru-RU' },
   projects: [
-    { name: 'demo', testMatch: /demo(-crm|-hydration|-lang)?\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3101' } },
+    { name: 'demo', testMatch: /demo(-crm|-hydration|-lang|-seed)?\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3101' } },
     { name: 'private', testMatch: 'private.spec.ts', use: { baseURL: 'http://127.0.0.1:3102' } },
     { name: 'private-crm', testMatch: 'private-crm.spec.ts', use: { baseURL: 'http://127.0.0.1:3103' } },
     { name: 'private-hydration', testMatch: 'private-hydration.spec.ts', use: { baseURL: 'http://127.0.0.1:3104' } },

@@ -5,6 +5,16 @@ import { expect, test } from './fixtures.ts';
 // Этап 2 в демо: всё происходит в браузере, на сервер ничего не пишется.
 const SALON = 'Салон «Лунная прядь»';
 
+// Эти сценарии начинаются с пустого списка клиентов. Примеры первого открытия проверяет demo-seed.spec.ts.
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    if (localStorage.getItem('leadmap.demo.crm')) return;
+    const sender = { name: '', phone: '', email: '', link: '' };
+    localStorage.setItem('leadmap.demo.crm', JSON.stringify({ clients: [], settings: { sender, aiLimitUsd: 1 }, removed: [] }));
+    localStorage.setItem('leadmap.demo.intro', 'closed');
+  }),
+);
+
 const rows = (page: Page) => page.locator('button[data-lead]');
 const card = (page: Page) => page.locator('article.card');
 const panel = (page: Page) => page.getByRole('dialog');

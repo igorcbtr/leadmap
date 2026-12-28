@@ -265,3 +265,22 @@ textarea { resize: vertical; }
 .texts > p[role='status'] {
   min-height: 1.6em;
 }
+
+.intro {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px;
+  padding: 10px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--accent); font-size: 13.5px;
+}
+.intro h2 { font-size: 15px; margin: 0; }
+.intro p { margin: 2px 0 0; }
+.intro ol { display: flex; flex-wrap: wrap; gap: 0 28px; margin: 4px 0 0; padding-left: 18px; }
+.intro .actions { align-items: center; }
+button.demo-badge { min-height: 0; cursor: pointer; font-weight: 400; color: inherit; }
+@media (max-width: 760px) {
+  .intro { padding: 8px 10px; font-size: 13px; }
+  .intro p, .intro ol { display: none; }
+}
+/* На широком экране кнопки подсказки стоят справа от текста и не занимают отдельную полосу. */
+@media (min-width: 1101px) {
+  .intro { flex-wrap: nowrap; }
+  .intro > .actions { flex: none; max-width: 380px; justify-content: flex-end; }
+}

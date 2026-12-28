@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { identityIndex } from '@/lib/crm/identity.ts';
+import { EXAMPLE_CLIENT } from '@/lib/demo/seed.ts';
 import { localDate, todayLists, type Client } from '@/lib/crm/model.ts';
 import { formatDateTime } from '@/lib/i18n/index.ts';
 import { LangToggle, useI18n } from './i18n.tsx';
@@ -14,6 +15,7 @@ import type { Lead, ManualMark, Mark } from '@/lib/types.ts';
 import { siteTargets } from '@/lib/website/classify.ts';
 import { normalizeUrl } from '@/lib/website/urls.ts';
 import { api } from './api.ts';
+import { DemoIntro, useIntro } from './DemoIntro.tsx';
 import { ClientPanel } from './ClientPanel.tsx';
 import { Clients } from './Clients.tsx';
 import { FilterPanel } from './FilterPanel.tsx';
@@ -50,7 +52,8 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
   const theme = useTheme();
   const search = useSearch();
   const { run, setLeads } = search;
-  const crm = useCrm(demo);
+  const crm = useCrm(demo, lang);
+  const intro = useIntro(demo);
   const [screen, setScreen] = useState<'search' | 'clients' | 'today'>('search');
   const [openClient, setOpenClient] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -225,7 +228,11 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
           ))}
         </nav>
         <div className="topbar-actions">
-          {demo && <span className="demo-badge">{t.demo.badge}</span>}
+          {demo && (
+            <button type="button" className="demo-badge" aria-expanded={intro.open} aria-controls="demo-intro" onClick={intro.toggle}>
+              {t.demo.badge}
+            </button>
+          )}
           <LangToggle />
           <ThemeToggle />
           {!demo && (
@@ -235,6 +242,21 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
           )}
         </div>
       </header>
+
+      {demo && intro.open && (
+        <DemoIntro
+          onClose={intro.toggle}
+          onClients={() => setScreen('clients')}
+          onExample={
+            crm.clients.some((c) => c.id === EXAMPLE_CLIENT)
+              ? () => {
+                  setScreen('clients');
+                  setOpenClient(EXAMPLE_CLIENT);
+                }
+              : undefined
+          }
+        />
+      )}
 
       <div className="tabs" role="group" aria-label={t.results.title}>
         <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>

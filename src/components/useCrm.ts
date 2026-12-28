@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { identityIndex, identityKeys } from '@/lib/crm/identity.ts';
 import { applyPatch, createClient, type Client, type Patch } from '@/lib/crm/model.ts';
+import { demoSeed } from '@/lib/demo/seed.ts';
+import type { UiLang } from '@/lib/i18n/lang.ts';
 import { templateDraft } from '@/lib/site/content.ts';
 import type { SiteDraft } from '@/lib/site/schema.ts';
 import { templateText } from '@/lib/outreach/templates.ts';
@@ -13,6 +15,12 @@ import { api } from './api.ts';
 
 const DEMO_KEY = 'leadmap.demo.crm';
 
+/** Всё, что демо хранит в браузере, начинается так. */
+export function resetDemo() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('leadmap.demo.')) localStorage.removeItem(key);
+  window.location.reload();
+}
+
 interface State {
   clients: Client[];
   settings: Settings;
@@ -20,21 +28,28 @@ interface State {
   removed: string[];
   /** null: демо или ещё не загружено. */
   ai: AiStatus | null;
+  /** Только демо: на каком языке лежат нетронутые примеры. После первого изменения исчезает. */
+  seed?: UiLang;
 }
 
 const EMPTY: State = { clients: [], settings: DEFAULT_SETTINGS, removed: [], ai: null };
 
-function readDemo(): State {
-  if (typeof window === 'undefined') return EMPTY;
+/** Сохранённое в браузере, а при первом открытии и после смены языка нетронутые примеры заново. */
+function readDemo(lang: UiLang): State {
   try {
-    return { ...EMPTY, ...(JSON.parse(localStorage.getItem(DEMO_KEY) ?? '{}') as Partial<State>) };
+    const stored = JSON.parse(localStorage.getItem(DEMO_KEY) ?? 'null') as Partial<State> | null;
+    if (stored && (!stored.seed || stored.seed === lang)) return { ...EMPTY, ...stored };
+    const state: State = { ...EMPTY, ...demoSeed(lang, new Date()), seed: lang };
+    localStorage.setItem(DEMO_KEY, JSON.stringify(state));
+    return state;
   } catch {
-    return EMPTY;
+    // Хранилище запрещено: примеры живут только в открытой вкладке.
+    return { ...EMPTY, ...demoSeed(lang, new Date()) };
   }
 }
 
-export function useCrm(demo: boolean) {
-  const [state, setState] = useState<State>(() => (demo ? readDemo() : EMPTY));
+export function useCrm(demo: boolean, lang: UiLang) {
+  const [state, setState] = useState<State>(EMPTY);
   const [error, setError] = useState('');
 
   /** Демо пишет в браузер, личный режим только обновляет картинку. */
@@ -42,7 +57,11 @@ export function useCrm(demo: boolean) {
     (change: (s: State) => State) =>
       setState((old) => {
         const next = change(old);
-        if (demo) localStorage.setItem(DEMO_KEY, JSON.stringify(next));
+        // Пользователь что-то изменил: примеры больше не подменяются при смене языка.
+        if (demo) {
+          delete next.seed;
+          localStorage.setItem(DEMO_KEY, JSON.stringify(next));
+        }
         return next;
       }),
     [demo],
@@ -72,6 +91,12 @@ export function useCrm(demo: boolean) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
   }, [reload]);
+
+  // В браузере, а не при первой отрисовке: сервер не знает, что сохранено.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (demo) setState(readDemo(lang));
+  }, [demo, lang]);
 
   const find = useMemo(() => identityIndex(state.clients, (c) => c.lead), [state.clients]);
 
