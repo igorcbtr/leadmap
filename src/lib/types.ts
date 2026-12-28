@@ -115,6 +115,8 @@ export interface Area {
   kind: string;
   bbox: BBox;
   geometry: PolygonGeometry | null;
+  /** Вокзал, остановка, аэропорт: не выбирается без подтверждения. */
+  transport?: boolean;
 }
 
 export type SearchPhase = 'queued' | 'overture' | 'osm' | 'done' | 'error' | 'cancelled';

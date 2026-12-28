@@ -27,7 +27,8 @@ export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area
     try {
       const { areas } = await api<{ areas: Area[] }>('/api/geocode', { body: { query } });
       if (!areas.length) setMessage(ru.search.nothing);
-      else if (areas.length === 1) pick(areas[0]);
+      // Вокзал или остановку вместо района сами не выбираем: пусть пользователь решит.
+      else if (areas.length === 1 && !areas[0].transport) pick(areas[0]);
       else setChoices(areas);
     } catch (e) {
       setMessage((e as Error).message);

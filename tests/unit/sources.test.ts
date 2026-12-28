@@ -56,6 +56,32 @@ describe('Nominatim', () => {
     await expect(geocoder.search('aa')).rejects.toBeInstanceOf(GeocoderUnavailable);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
+  const station = { ...result, osm_id: 2, display_name: 'вокзал', addresstype: 'railway', category: 'railway', type: 'station' };
+  const sector = { ...result, osm_id: 3, display_name: 'Сектор Ботаника', addresstype: 'suburb',
+    geojson: { type: 'Polygon', coordinates: [[[28.8, 47], [28.9, 47], [28.9, 47.1], [28.8, 47]]] } };
+  const answering = (answers: Record<string, unknown[]>) =>
+    vi.fn(async (url: URL) => json(answers[url.searchParams.get('q')! + (url.searchParams.get('bounded') ? ' в рамке' : '')] ?? []));
+  const over = (fetchImpl: ReturnType<typeof answering>) =>
+    createNominatim({ url: 'https://n.test', userAgent: 'x', repo: repo(), fetchImpl: fetchImpl as typeof fetch, intervalMs: 0 });
+
+  it('район вместо вокзала: ищет внутри названного города двумя запросами', async () => {
+    const fetchImpl = answering({ 'Ботаника, Кишинёв': [station], Кишинёв: [result], 'Ботаника в рамке': [sector] });
+    const areas = await over(fetchImpl).search('Ботаника, Кишинёв');
+    expect(areas.map((a) => [a.name, !!a.transport])).toEqual([['Сектор Ботаника', false], ['вокзал', true]]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl.mock.calls[2][0].searchParams.get('viewbox')).toBe('28.7,46.9,29,47.1');
+  });
+  it('запасных запросов нет, когда район найден или это адрес', async () => {
+    for (const [query, answer] of [['Медеуский район, Алматы', sector], ['Armeneasca 5, Chisinau', station], ['str. Columna, Chisinau', station]] as const) {
+      const fetchImpl = answering({ [query]: [answer] });
+      await over(fetchImpl).search(query);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
+  it('у точки-района остаётся её рамка', () => {
+    const area = toArea({ ...result, addresstype: 'quarter', boundingbox: ['47.0', '47.004', '28.8', '28.804'] });
+    expect(area.bbox).toEqual([28.8, 47.0, 28.804, 47.004]);
+  });
   it('дом расширяется до окрестности', () => {
     const area = toArea({ ...result, boundingbox: ['47.0', '47.0001', '28.8', '28.8001'] });
     expect(area.geometry).toBeNull();
