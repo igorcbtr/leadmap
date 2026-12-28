@@ -4,7 +4,7 @@ A map of local businesses that have no website, for a freelance web developer lo
 move the map, get a list with contacts and an explanation of why each business looks like it has no site, then keep
 track of the ones you contact.
 
-The interface is in Russian and English. Author: **[your name]**.
+The interface is in Russian and English. Author: **Igor Cibotaru**.
 
 ![Map, list and business card](docs/screenshots/map.jpg)
 
@@ -18,8 +18,23 @@ Every business, phone number and client in the screenshots and in the demo is in
 
 LeadMap показывает на карте бизнесы без найденного сайта, чтобы фрилансер мог предложить им сайт. Есть личный режим
 (на своём компьютере, с паролем и настоящими открытыми данными) и демо на выдуманных бизнесах. Как запустить:
-раздел [Run it](#run-it), команды те же. Как выложить демо: [docs/deploy.md](docs/deploy.md). Ключ Gemini
+раздел [Run it](#run-it), команды те же. Инструкция для пользователя: [docs/guide.md](docs/guide.md). Как выложить демо: [docs/deploy.md](docs/deploy.md). Ключ Gemini
 (необязательно): [docs/gemini.md](docs/gemini.md).
+
+## Purpose, and why there is a demo
+
+LeadMap helps someone who wants to earn money by building websites find local businesses that may need one. It has two
+builds:
+
+- **Private** (your own computer, password, real open data, your client list). This is the one used for real work,
+  and it needs no deployment at all.
+- **Demo** (every business invented, no password, no keys). Deploying it is only for a portfolio: a link that opens
+  on a phone without installing anything.
+
+The private build is not meant for the internet: it holds other people's contacts, a password and possibly a paid API
+key, and it is designed for a single user with the database in one file.
+
+A step-by-step user guide in Russian: [docs/guide.md](docs/guide.md).
 
 ## What it does
 

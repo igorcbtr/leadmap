@@ -7,7 +7,7 @@ export type Regime = 'consent' | 'optout' | 'unclear';
 export type Verified =
   /** Текст нормы прочитан (источник в ссылке). */
   | 'read'
-  /** Взято из исследования проекта (docs/PLAN.md), первоисточник здесь не проверен. */
+  /** Взято из предварительного исследования, первоисточник не проверен. */
   | 'notVerified';
 
 export interface CountryRule {
