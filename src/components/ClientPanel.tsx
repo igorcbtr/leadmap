@@ -7,6 +7,7 @@ import { categoryLabel } from '@/lib/leads/categories.ts';
 import { formatDate } from './Clients.tsx';
 import { ContactActions } from './ContactActions.tsx';
 import { SiteEditor } from './SiteEditor.tsx';
+import type { Flush } from './flush.ts';
 import { StatusBadge } from './status.tsx';
 import { TextsPanel } from './TextsPanel.tsx';
 import type { Crm } from './useCrm.ts';
@@ -23,6 +24,9 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState(false);
   const { lead } = client;
+  const texts = useRef<Flush>(null);
+  const site = useRef<Flush>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     const el = dialog.current!;
@@ -45,8 +49,16 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
   const dirty = () => notes !== client.notes || nextDate !== (client.nextDate ?? '') || nextText !== client.nextText;
   const flush = () => (dirty() ? patch({ notes, nextText, nextDate: nextDate || null }) : Promise.resolve(true));
 
+  /** Окно закрывается, только когда всё набранное сохранено. */
   async function close() {
-    if (await flush()) onClose();
+    setError('');
+    const results = [await flush(), (await texts.current?.flush()) ?? true];
+    const draftSaved = (await site.current?.flush()) ?? true;
+    if (!draftSaved) setError(ru.site.invalid);
+    if (draftSaved && results.every(Boolean)) return onClose();
+    // Второй Escape подряд браузер не даёт отменить и закрывает окно сам: открываем снова.
+    if (!dialog.current?.open) dialog.current?.showModal();
+    alert.current?.scrollIntoView({ block: 'center' });
   }
 
   async function remove() {
@@ -69,6 +81,9 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
         e.preventDefault();
         void close();
       }}
+      onClose={() => {
+        if (!dialog.current?.open) void close();
+      }}
     >
       <header className="panel-head">
         <div>
@@ -83,7 +98,7 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
         </button>
       </header>
 
-      <p className="error" role="alert">
+      <p ref={alert} className="error" role="alert">
         {error}
       </p>
 
@@ -172,12 +187,12 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
 
       <section aria-labelledby="texts-title">
         <h3 id="texts-title">{ru.texts.title}</h3>
-        {client.doNotContact ? <p className="error">{ru.texts.blocked}</p> : <TextsPanel crm={crm} client={client} />}
+        {client.doNotContact ? <p className="error">{ru.texts.blocked}</p> : <TextsPanel ref={texts} crm={crm} client={client} />}
       </section>
 
       <section aria-labelledby="site-title">
         <h3 id="site-title">{ru.site.title}</h3>
-        {client.doNotContact ? <p className="error">{ru.texts.blocked}</p> : <SiteEditor crm={crm} client={client} />}
+        {client.doNotContact ? <p className="error">{ru.texts.blocked}</p> : <SiteEditor ref={site} crm={crm} client={client} />}
       </section>
 
       <details>

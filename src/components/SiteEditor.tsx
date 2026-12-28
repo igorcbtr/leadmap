@@ -1,29 +1,57 @@
 'use client';
 
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import type { Client } from '@/lib/crm/model.ts';
 import { ru } from '@/lib/i18n/ru.ts';
 import { defaultLang } from '@/lib/outreach/templates.ts';
 import { LANGS, type Lang } from '@/lib/outreach/types.ts';
 import { renderSite, siteFileName } from '@/lib/site/render.ts';
 import { SITE_TEMPLATES, siteDraft, type SiteDraft } from '@/lib/site/schema.ts';
+import type { Flush } from './flush.ts';
 import type { Crm } from './useCrm.ts';
 
-export function SiteEditor({ crm, client }: { crm: Crm; client: Client }) {
+export function SiteEditor({ crm, client, ref }: { crm: Crm; client: Client; ref?: Ref<Flush> }) {
   const [draft, setDraft] = useState<SiteDraft | null>(client.draft);
+  // Черновик мог прийти с сервера уже после открытия окна: берём его, если здесь ничего не набрано.
+  const stored = JSON.stringify(client.draft);
+  const [seen, setSeen] = useState(stored);
+  if (stored !== seen) {
+    setSeen(stored);
+    if (JSON.stringify(draft) === seen) setDraft(client.draft);
+  }
   const [lang, setLang] = useState<Lang>(() => client.draft?.lang ?? defaultLang(client.lead.address.country));
   const [narrow, setNarrow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const edit = (change: Partial<SiteDraft>) => draft && setDraft({ ...draft, ...change });
 
-  async function make(useAi: boolean) {
-    setBusy(true);
-    setMessage('');
+  /** Сохраняет правки. false: сохранить не получилось, причина показана. */
+  async function save(next = draft): Promise<boolean> {
+    if (!next || JSON.stringify(next) === JSON.stringify(client.draft)) return true;
+    const parsed = siteDraft.safeParse(next);
+    if (!parsed.success) {
+      setMessage(ru.site.invalid);
+      return false;
+    }
     try {
-      const result = await crm.makeDraft(client, lang, useAi);
-      setDraft(result.draft);
-      setMessage(result.notice ?? '');
+      await crm.patch(client.id, { draft: parsed.data });
+      setMessage(ru.crm.savedNow);
+      return true;
+    } catch (e) {
+      setMessage((e as Error).message);
+      return false;
+    }
+  }
+
+  useImperativeHandle(ref, () => ({ flush: () => save() }));
+
+  /** Сначала сохраняются правки: новый черновик не должен обогнать их на сервере. */
+  async function replace(action: () => Promise<void>) {
+    setBusy(true);
+    try {
+      if (!(await save())) return;
+      setMessage('');
+      await action();
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -31,17 +59,19 @@ export function SiteEditor({ crm, client }: { crm: Crm; client: Client }) {
     }
   }
 
-  async function save(next = draft) {
-    if (!next || JSON.stringify(next) === JSON.stringify(client.draft)) return;
-    const parsed = siteDraft.safeParse(next);
-    if (!parsed.success) return setMessage(ru.site.invalid);
-    try {
-      await crm.patch(client.id, { draft: parsed.data });
-      setMessage(ru.crm.savedNow);
-    } catch (e) {
-      setMessage((e as Error).message);
-    }
-  }
+  const make = (useAi: boolean) =>
+    replace(async () => {
+      const result = await crm.makeDraft(client, lang, useAi);
+      setDraft(result.draft);
+      setMessage(result.notice ?? '');
+    });
+
+  const restore = () =>
+    replace(async () => {
+      const previous = client.prevDraft!;
+      await crm.patch(client.id, { restoreDraft: true });
+      setDraft(previous);
+    });
 
   function download() {
     const parsed = siteDraft.safeParse(draft);
@@ -81,6 +111,11 @@ export function SiteEditor({ crm, client }: { crm: Crm; client: Client }) {
             {busy ? ru.texts.writing : ru.site.ai}
           </button>
         )}
+        {client.prevDraft && (
+          <button type="button" disabled={busy} onClick={restore}>
+            {ru.site.restore}
+          </button>
+        )}
       </div>
       <p className="muted small">{draft ? ru.site.againHint : ru.site.hint}</p>
       <p role="status" className="small">
@@ -92,7 +127,7 @@ export function SiteEditor({ crm, client }: { crm: Crm; client: Client }) {
           <p className="small">
             <strong>{draft.source === 'gemini' ? ru.site.byAi : ru.texts.byTemplate}</strong>
           </p>
-          <fieldset onBlur={() => void save()}>
+          <fieldset disabled={busy} onBlur={() => void save()}>
             <legend>{ru.site.design}</legend>
             <div className="filter-row">
               {SITE_TEMPLATES.map((t) => (
@@ -111,7 +146,7 @@ export function SiteEditor({ crm, client }: { crm: Crm; client: Client }) {
               ))}
             </div>
           </fieldset>
-          <fieldset className="site-fields" onBlur={() => void save()}>
+          <fieldset className="site-fields" disabled={busy} onBlur={() => void save()}>
             <legend>{ru.site.textsTitle}</legend>
             <label className="field">
               {ru.site.headline}
@@ -152,7 +187,7 @@ export function SiteEditor({ crm, client }: { crm: Crm; client: Client }) {
           </fieldset>
 
           <div className="actions">
-            <button type="button" onClick={() => void save()}>
+            <button type="button" disabled={busy} onClick={() => void save()}>
               {ru.site.save}
             </button>
             <button type="button" className="primary" onClick={download}>

@@ -9,6 +9,10 @@ import { app } from './app.ts';
 
 export const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
+/** Отказ, когда клиента не стало или он отмечен «не связываться». */
+export const refuse = ({ error }: { error: 'notFound' | 'blocked' }) =>
+  error === 'notFound' ? fail(404, ru.crm.notFound) : fail(403, ru.texts.blocked);
+
 const cookieValue = (request: Request, name: string) =>
   request.headers.get('cookie')?.split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
 

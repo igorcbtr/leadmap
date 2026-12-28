@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { LANGS, TEXT_KINDS } from '../outreach/types.ts';
 import { siteDraft } from '../site/schema.ts';
 import { STAGES } from './model.ts';
 
 const date = z.iso.date();
+const textRef = { kind: z.enum(TEXT_KINDS), lang: z.enum(LANGS) };
 
 export const patchSchema = z.strictObject({
   stage: z.enum(STAGES).optional(),
@@ -14,6 +16,9 @@ export const patchSchema = z.strictObject({
   notifiedAt: date.nullable().optional(),
   override: z.string().max(30).optional(),
   draft: siteDraft.nullable().optional(),
+  restoreDraft: z.literal(true).optional(),
+  text: z.strictObject({ ...textRef, headline: z.string().max(200), body: z.string().max(6000) }).optional(),
+  restoreText: z.strictObject(textRef).optional(),
 });
 
 const httpsOrEmpty = z.string().trim().max(200).refine((v) => !v || /^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(v));

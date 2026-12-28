@@ -7,7 +7,7 @@ import { applyPatch, createClient, type Client, type Patch } from '@/lib/crm/mod
 import { templateDraft } from '@/lib/site/content.ts';
 import type { SiteDraft } from '@/lib/site/schema.ts';
 import { templateText } from '@/lib/outreach/templates.ts';
-import { DEFAULT_SETTINGS, type AiStatus, type Lang, type OutreachText, type Settings, type TextKind } from '@/lib/outreach/types.ts';
+import { DEFAULT_SETTINGS, type AiStatus, type Lang, type Settings, type TextKind } from '@/lib/outreach/types.ts';
 import type { Lead } from '@/lib/types.ts';
 import { api } from './api.ts';
 
@@ -124,21 +124,27 @@ export function useCrm(demo: boolean) {
     [demo, update],
   );
 
+  /** Новый текст. Он сразу сохраняется у клиента; возвращается замечание, если есть. */
   const generate = useCallback(
-    async (client: Client, kind: TextKind, lang: Lang, useAi: boolean): Promise<OutreachText> => {
-      if (demo) return templateText(client.lead, kind, lang, state.settings.sender);
-      const { text, ai } = await api<{ text: OutreachText; ai: AiStatus }>('/api/texts', { body: { clientId: client.id, kind, lang, ai: useAi } });
-      update((s) => ({ ...s, ai }));
-      return text;
+    async (client: Client, kind: TextKind, lang: Lang, useAi: boolean): Promise<string | undefined> => {
+      if (demo) {
+        const { headline, body, source } = templateText(client.lead, kind, lang, state.settings.sender);
+        await patch(client.id, { newText: { kind, lang, headline, body, source } });
+        return;
+      }
+      const result = await api<{ client: Client; notice?: string; ai: AiStatus }>('/api/texts', { body: { clientId: client.id, kind, lang, ai: useAi } });
+      update((s) => ({ ...s, ai: result.ai }));
+      put(result.client);
+      return result.notice;
     },
-    [demo, state.settings.sender, update],
+    [demo, patch, put, state.settings.sender, update],
   );
 
   const makeDraft = useCallback(
     async (client: Client, lang: Lang, useAi: boolean): Promise<{ draft: SiteDraft; notice?: string }> => {
       if (demo) {
         const draft = templateDraft(client.lead, lang, client.draft?.template);
-        await patch(client.id, { draft });
+        await patch(client.id, { newDraft: draft });
         return { draft };
       }
       const result = await api<{ client: Client; notice?: string; ai: AiStatus }>('/api/draft', { body: { clientId: client.id, lang, ai: useAi } });

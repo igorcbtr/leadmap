@@ -182,3 +182,79 @@ test.describe('телефон 375 px', () => {
     }
   });
 });
+
+const reopen = async (page: Page, name = SALON) => {
+  await page.reload();
+  await section(page, 'Клиенты');
+  await page.getByRole('button', { name }).click();
+  await expect(panel(page)).toBeVisible();
+};
+const headline = (page: Page) => panel(page).getByLabel('Заголовок', { exact: true });
+const textBody = (page: Page) => panel(page).getByRole('textbox', { name: 'Текст', exact: true });
+const makeDraft = (page: Page) => panel(page).getByRole('button', { name: 'Сделать черновик по шаблону' }).click();
+
+test('«Вернуть прежний» переживает закрытие карточки', async ({ page }) => {
+  await saveAndOpen(page);
+  await makeDraft(page);
+  await headline(page).fill('Мои правки');
+  await panel(page).getByRole('button', { name: 'Сделать заново по шаблону' }).click();
+  await expect(headline(page)).toHaveValue(SALON);
+  await reopen(page);
+  await panel(page).getByRole('button', { name: 'Вернуть прежний черновик' }).click();
+  await expect(headline(page)).toHaveValue('Мои правки');
+  await reopen(page);
+  await expect(headline(page)).toHaveValue('Мои правки');
+});
+
+test('правки черновика не теряются при закрытии по Escape', async ({ page }) => {
+  await saveAndOpen(page);
+  await makeDraft(page);
+  await headline(page).focus();
+  await headline(page).fill('Набрано перед Escape');
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+  await reopen(page);
+  await expect(headline(page)).toHaveValue('Набрано перед Escape');
+
+  await panel(page).getByRole('button', { name: 'Убрать раздел 3' }).click();
+  await panel(page).getByRole('button', { name: 'Закрыть' }).click();
+  await reopen(page);
+  await expect(panel(page).getByLabel('Раздел 2: название')).toBeVisible();
+  await expect(panel(page).getByLabel('Раздел 3: название')).toHaveCount(0);
+});
+
+test('черновик, не прошедший проверку, не даёт молча закрыть карточку', async ({ page }) => {
+  await saveAndOpen(page);
+  await makeDraft(page);
+  await headline(page).fill('');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByRole('alert')).toContainText('Не сохранено');
+  await panel(page).getByRole('button', { name: 'Закрыть' }).click();
+  await expect(panel(page)).toBeVisible();
+  await headline(page).fill('Исправлено');
+  await panel(page).getByRole('button', { name: 'Закрыть' }).click();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test('тексты и правки в них сохраняются у клиента', async ({ page }) => {
+  await saveAndOpen(page);
+  await panel(page).getByRole('combobox', { name: 'Язык', exact: true }).selectOption('ru');
+  await panel(page).getByRole('button', { name: 'Сделать по шаблону' }).click();
+  await textBody(page).fill('Мой вариант сообщения');
+  await page.keyboard.press('Escape');
+  await reopen(page);
+  await expect(textBody(page)).toHaveValue('Мой вариант сообщения');
+
+  await panel(page).getByLabel('Что написать').selectOption('visit');
+  await expect(textBody(page)).toHaveCount(0);
+  await panel(page).getByRole('button', { name: 'Сделать по шаблону' }).click();
+  await panel(page).getByLabel('Что написать').selectOption('message');
+  await expect(textBody(page)).toHaveValue('Мой вариант сообщения');
+
+  await panel(page).getByRole('button', { name: 'Сделать по шаблону' }).click();
+  await expect(textBody(page)).toHaveValue(/отдельного сайта/);
+  await panel(page).getByRole('button', { name: 'Вернуть прежний текст' }).click();
+  await expect(textBody(page)).toHaveValue('Мой вариант сообщения');
+});
