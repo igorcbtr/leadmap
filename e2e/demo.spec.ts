@@ -128,7 +128,8 @@ test('изменения и чужие сервисы в демо закрыты
   expect((await request.patch('/api/clients/x', { data: { notes: 'a' } })).status()).toBe(403);
   expect((await request.delete('/api/clients/x')).status()).toBe(403);
   expect((await request.put('/api/settings', { data: {} })).status()).toBe(403);
-  for (const url of ['/api/clients', '/api/clients/export']) expect((await request.get(url)).status(), url).toBe(403);
+  expect((await request.post('/api/backup', { data: {} })).status()).toBe(403);
+  for (const url of ['/api/clients', '/api/clients/export', '/api/backup']) expect((await request.get(url)).status(), url).toBe(403);
   // Экранов пароля в демо нет совсем.
   for (const url of ['/login', '/setup']) expect((await request.get(url)).status(), url).toBe(404);
   expect(existsSync(process.env.LEADMAP_E2E_DEMO_DIR!), 'демо не пишет на диск').toBe(false);

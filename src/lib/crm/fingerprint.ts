@@ -17,10 +17,15 @@ export function fingerprint(repo: Repo, place: Place): string[] {
   return identityKeys(place, true).map((key) => hash(secret, key));
 }
 
+/** Проверка «этот бизнес пользователь удалил» по списку хэшей и соли к нему. */
+export function suppressedBy(secret: string, hashes: Set<string>) {
+  return (place: Place) => hashes.size > 0 && identityKeys(place, false).some((key) => hashes.has(hash(secret, key)));
+}
+
 /** Убирает из списка бизнесы, которые пользователь удалил. */
 export function withoutSuppressed<T extends Place>(repo: Repo, places: T[]): T[] {
   const suppressed = repo.suppressed();
   if (!suppressed.size) return places;
-  const secret = salt(repo);
-  return places.filter((place) => !identityKeys(place, false).some((key) => suppressed.has(hash(secret, key))));
+  const removed = suppressedBy(salt(repo), suppressed);
+  return places.filter((place) => !removed(place));
 }

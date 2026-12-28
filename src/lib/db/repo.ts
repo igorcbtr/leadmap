@@ -34,6 +34,8 @@ export function createRepo(db: DatabaseSync) {
   };
 
   return {
+    /** Всё или ничего. Внутри не вызывать то, что само открывает транзакцию. */
+    transaction,
     getMeta(key: string): string | null {
       const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as { value: string } | undefined;
       return row?.value ?? null;
@@ -136,6 +138,31 @@ export function createRepo(db: DatabaseSync) {
     },
     suppressed(): Set<string> {
       return new Set(db.prepare('SELECT hash FROM suppressed').all().map((row) => (row as { hash: string }).hash));
+    },
+
+    marksAndChecks() {
+      return {
+        marks: db.prepare('SELECT place_id AS placeId, mark, url, at FROM marks').all().map((r) => ({ ...r })) as unknown as ({ placeId: string } & Mark)[],
+        checks: db
+          .prepare('SELECT place_id AS placeId, url, outcome, detail, at FROM website_checks ORDER BY id')
+          .all()
+          .map((r) => ({ ...r })) as unknown as ({ placeId: string } & WebsiteCheck)[],
+      };
+    },
+    /** То, что заменяет восстановление из копии. Пароль, входы, кэш и расход на ИИ не трогаются. */
+    clearUserData() {
+      db.exec('DELETE FROM clients; DELETE FROM marks; DELETE FROM website_checks; DELETE FROM suppressed');
+    },
+    insertMark(placeId: string, m: Mark) {
+      db.prepare('INSERT OR REPLACE INTO marks (place_id, mark, url, at) VALUES (?, ?, ?, ?)').run(placeId, m.mark, m.url, m.at);
+    },
+    addSuppressed(hashes: string[]) {
+      const insert = db.prepare('INSERT OR IGNORE INTO suppressed (hash) VALUES (?)');
+      for (const hash of hashes) insert.run(hash);
+    },
+    /** Удалённое не должно остаться в журнале записи. */
+    checkpoint() {
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     },
 
     addUsage(row: UsageRow): number {

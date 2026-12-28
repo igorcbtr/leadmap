@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Backup } from './Backup.tsx';
 import { toCsv } from '@/lib/crm/csv.ts';
 import { localDate, STAGES, type Client, type Stage } from '@/lib/crm/model.ts';
 import { useI18n } from './i18n.tsx';
@@ -47,6 +48,7 @@ export function Clients({ crm, onOpen }: { crm: Crm; onOpen: (id: string) => voi
         {error || crm.error}
       </p>
       <ProfileSettings crm={crm} />
+      {!crm.demo && <Backup crm={crm} />}
       {crm.clients.length === 0 ? (
         <p className="muted">{t.crm.empty}</p>
       ) : (

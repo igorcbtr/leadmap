@@ -8,6 +8,7 @@ const temp = () => mkdtempSync(path.join(tmpdir(), 'leadmap-e2e-'));
 const dataDir = temp();
 process.env.LEADMAP_E2E_CRM_DIR ??= temp();
 const hydrationDir = temp();
+process.env.LEADMAP_E2E_BACKUP_DIR ??= temp();
 // Демо не должно ничего писать на диск: этой папки не будет и после тестов.
 process.env.LEADMAP_E2E_DEMO_DIR ??= path.join(temp(), 'data');
 const server = (port: number, env: Record<string, string>) => ({
@@ -31,6 +32,8 @@ export default defineConfig({
     { name: 'demo', testMatch: /demo(-crm|-hydration|-lang|-seed|-about)?\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3101' } },
     { name: 'private', testMatch: 'private.spec.ts', use: { baseURL: 'http://127.0.0.1:3102' } },
     { name: 'private-crm', testMatch: 'private-crm.spec.ts', use: { baseURL: 'http://127.0.0.1:3103' } },
+    // Восстановление заменяет всех клиентов базы, поэтому своя база и по одному тесту за раз.
+    { name: 'private-backup', testMatch: 'private-backup.spec.ts', workers: 1, use: { baseURL: 'http://127.0.0.1:3105' } },
     { name: 'private-hydration', testMatch: 'private-hydration.spec.ts', use: { baseURL: 'http://127.0.0.1:3104' } },
   ],
   // Геокодер личного режима направлен в закрытый порт: тесты никуда не ходят.
@@ -39,5 +42,6 @@ export default defineConfig({
     server(3102, offline(dataDir)),
     server(3103, offline(process.env.LEADMAP_E2E_CRM_DIR)),
     server(3104, offline(hydrationDir)),
+    server(3105, offline(process.env.LEADMAP_E2E_BACKUP_DIR)),
   ],
 });

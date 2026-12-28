@@ -1,37 +1,8 @@
-import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { openDatabase } from '../src/lib/db/index.ts';
-import { createRepo } from '../src/lib/db/repo.ts';
-import type { Place } from '../src/lib/types.ts';
 import { expect, test } from './fixtures.ts';
+import { savedClient } from './private-data.ts';
 
-// Этап 2 на настоящем сервере: бизнес кладётся прямо в тестовую базу, поиск в интернете не нужен.
-const PASSWORD = 'e2e-test-password';
-
-function seedPlace(): Place {
-  const n = randomInt(100000, 999999);
-  const place: Place = {
-    id: randomUUID(), aliases: [], name: `Тестовая пекарня ${n}`, altNames: [], lat: 46 + n / 1e6, lon: 28 + n / 1e6,
-    category: 'bakery', basicCategory: 'bakery', categoryGroup: 'food_and_drink',
-    address: { street: null, locality: 'Кишинёв', region: null, postcode: null, country: 'MD' },
-    phones: [{ value: `+373 00 ${n}`, source: 'test' }], emails: [{ value: `b${n}@example.com`, source: 'test' }],
-    websites: [], socials: [], brand: null, confidence: 0.9, operatingStatus: null, sources: ['test'], osmId: null,
-  };
-  const db = openDatabase(path.join(process.env.LEADMAP_E2E_CRM_DIR!, 'leadmap.db'));
-  createRepo(db).savePlaces([{ place, isChain: false }]);
-  db.close();
-  return place;
-}
-
-async function savedClient(api: import('@playwright/test').APIRequestContext) {
-  const setup = await api.post('/api/auth/setup', { data: { password: PASSWORD } });
-  if (!setup.ok()) expect((await api.post('/api/auth/login', { data: { password: PASSWORD } })).ok()).toBe(true);
-  const place = seedPlace();
-  const { client } = await (await api.post('/api/clients', { data: { placeId: place.id } })).json();
-  return { place, id: client.id as string };
-}
-
+// Этап 2 на настоящем сервере.
 test('правки переживают перезагрузку, поля черновика ждут ответа, «Вернуть прежний»', async ({ page }) => {
   const { place } = await savedClient(page.request);
   const open = async () => {
