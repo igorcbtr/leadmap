@@ -1,0 +1,170 @@
+'use client';
+
+// Кнопки связи. Приложение ничего не отправляет само: только открывает почту или мессенджер.
+import { useState } from 'react';
+import { localDate, type Client, type Consent } from '@/lib/crm/model.ts';
+import { ru } from '@/lib/i18n/ru.ts';
+import { channels, gate, type Channel } from '@/lib/outreach/channels.ts';
+import { needsConsent, PLATFORM_NOTES, ruleFor } from '@/lib/outreach/rules.ts';
+import type { Lead } from '@/lib/types.ts';
+import { formatDate } from './Clients.tsx';
+
+interface Props {
+  lead: Lead;
+  client: Client | null;
+  demo: boolean;
+  /** Записывает согласие; несохранённый бизнес при этом становится клиентом. */
+  onConsent: (consent: Consent | null) => Promise<void>;
+  /** Связь открыта без записанного согласия. */
+  onOverride: (channel: string) => Promise<void>;
+}
+
+export function ContactActions({ lead, client, demo, onConsent, onOverride }: Props) {
+  const [asking, setAsking] = useState<Channel | null>(null);
+  const [date, setDate] = useState(() => localDate(new Date()));
+  const [how, setHow] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [message, setMessage] = useState('');
+  const rule = ruleFor(lead.address.country);
+  const list = channels(lead);
+
+  if (client?.doNotContact) return <p className="error">{ru.contact.blocked}</p>;
+
+  const name = (c: Channel) => ru.contact.channels[c.kind];
+  const reset = () => {
+    setAsking(null);
+    setAgreed(false);
+    setMessage('');
+  };
+
+  /** Ссылка на канал. В демо адреса выдуманные и не открываются. */
+  function link(channel: Channel, label: string, className: string, onClick?: () => void) {
+    return demo ? (
+      <button
+        type="button"
+        className={className}
+        onClick={() => {
+          onClick?.();
+          setMessage(ru.contact.demoLink);
+        }}
+      >
+        {label}
+      </button>
+    ) : (
+      <a className={`button ${className}`} href={channel.href} target={channel.kind === 'email' ? undefined : '_blank'} rel="noopener noreferrer" onClick={onClick}>
+        {label}
+      </a>
+    );
+  }
+
+  async function record() {
+    if (!date || !how.trim()) return setMessage(ru.contact.consentNeeded);
+    try {
+      await onConsent({ date, how: how.trim() });
+      setAsking(null);
+      setMessage(ru.crm.savedNow);
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+
+  const current = asking && gate(asking.kind, lead.address.country, client);
+
+  return (
+    <div className="contact-actions">
+      {list.length === 0 && <p className="muted small">{ru.contact.none}</p>}
+      <div className="actions">
+        {list.map((channel) =>
+          gate(channel.kind, lead.address.country, client).state === 'open' ? (
+            <span key={channel.href}>{link(channel, `${name(channel)}: ${channel.to}`, '')}</span>
+          ) : (
+            <button
+              key={channel.href}
+              type="button"
+              aria-expanded={asking?.href === channel.href}
+              onClick={() => {
+                reset();
+                setAsking(channel);
+              }}
+            >
+              {name(channel)}: {channel.to}
+            </button>
+          ),
+        )}
+      </div>
+
+      {asking && current?.state === 'warn' && (
+        <div className="consent-warning" role="group" aria-label={ru.contact.warnTitle(name(asking), asking.to)}>
+          <strong>{ru.contact.warnTitle(name(asking), asking.to)}</strong>
+          {current.reasons.includes('law') && (
+            <>
+              <p>
+                {ru.contact.needConsent} {rule.note}
+              </p>
+              <p className="muted small">
+                {ru.contact.checked(formatDate(rule.checkedAt), rule.verified === 'read')}{' '}
+                {rule.links.map((l) => (
+                  <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">
+                    {l.title}
+                  </a>
+                ))}
+              </p>
+            </>
+          )}
+          {current.reasons.includes('whatsapp') && (
+            <p>
+              {PLATFORM_NOTES.whatsapp.note}{' '}
+              <a href={PLATFORM_NOTES.whatsapp.url} target="_blank" rel="noopener noreferrer">
+                whatsappbusiness.com/policy
+              </a>
+            </p>
+          )}
+          {asking.kind === 'telegram' && <p>{PLATFORM_NOTES.telegram.note}</p>}
+          <p className="muted small">{ru.contact.disclaimer}</p>
+          <label className="field">
+            {ru.contact.consentDate}
+            <input type="date" value={date} max={localDate(new Date())} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field">
+            {ru.contact.consentHow}
+            <input value={how} onChange={(e) => setHow(e.target.value)} maxLength={300} placeholder={ru.contact.consentHowPlaceholder} />
+          </label>
+          <button type="button" className="primary" onClick={record}>
+            {client ? ru.contact.record : ru.contact.saveAndRecord}
+          </button>
+          <label className="check">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            {ru.contact.understand}
+          </label>
+          <div className="actions">
+            {agreed ? (
+              link(asking, ru.contact.openLink(name(asking)), '', () => void onOverride(asking.kind).catch(() => {}))
+            ) : (
+              <button type="button" disabled>
+                {ru.contact.openLink(name(asking))}
+              </button>
+            )}
+            <button type="button" onClick={reset}>
+              {ru.contact.cancel}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {client?.consent && (
+        <p className="small">
+          {ru.contact.consentIs(formatDate(client.consent.date), client.consent.how)}{' '}
+          <button type="button" className="link" onClick={() => void onConsent(null).catch((e: Error) => setMessage(e.message))}>
+            {ru.contact.removeConsent}
+          </button>
+        </p>
+      )}
+      {rule.regime === 'optout' && <p className="muted small">{ru.contact.optoutNote}</p>}
+      {needsConsent(rule) && lead.phones.length > 0 && <p className="muted small">{ru.contact.callNote}</p>}
+      <p className="muted small">{ru.contact.nothingSent}</p>
+      <p role="status" className="small">
+        {message}
+      </p>
+    </div>
+  );
+}

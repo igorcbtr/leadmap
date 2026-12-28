@@ -338,6 +338,14 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
               client={crm.find(selected) ?? null}
               onSave={async () => void (await crm.save(selected))}
               onOpenClient={setOpenClient}
+              onConsent={async (consent) => {
+                const saved = await crm.save(selected);
+                await crm.patch(saved.id, { consent });
+              }}
+              onOverride={async (channel) => {
+                const saved = crm.find(selected);
+                if (saved) await crm.patch(saved.id, { override: channel });
+              }}
             />
           )}
         </div>

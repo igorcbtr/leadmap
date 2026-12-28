@@ -5,6 +5,7 @@ import { localDate, notifyBy, STAGES, type Client, type Patch, type Stage } from
 import { ru } from '@/lib/i18n/ru.ts';
 import { categoryLabel } from '@/lib/leads/categories.ts';
 import { formatDate } from './Clients.tsx';
+import { ContactActions } from './ContactActions.tsx';
 import { StatusBadge } from './status.tsx';
 import type { Crm } from './useCrm.ts';
 
@@ -102,9 +103,19 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
       <p className="muted small">{ru.crm.dncHint}</p>
 
       <dl className="panel-contacts">
+        <div>
+          <dt>{ru.card.phone}</dt>
+          <dd>
+            {lead.phones.length === 0 && <span className="muted">{ru.card.none}</span>}
+            {lead.phones.map((p) => (
+              <span key={p.value} className="contact">
+                {crm.demo || client.doNotContact ? p.value : <a href={`tel:${p.value.replace(/[^\d+]/g, '')}`}>{p.value}</a>}
+              </span>
+            ))}
+          </dd>
+        </div>
         {(
           [
-            [ru.card.phone, lead.phones],
             [ru.card.email, lead.emails],
             [ru.card.social, [...lead.websites, ...lead.socials]],
           ] as const
@@ -115,6 +126,17 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
           </div>
         ))}
       </dl>
+
+      <section aria-labelledby="contact-title">
+        <h3 id="contact-title">{ru.contact.title}</h3>
+        <ContactActions
+          lead={lead}
+          client={client}
+          demo={crm.demo}
+          onConsent={(consent) => crm.patch(client.id, { consent })}
+          onOverride={(channel) => crm.patch(client.id, { override: channel })}
+        />
+      </section>
 
       <fieldset onBlur={() => void flush()}>
         <legend>{ru.crm.next}</legend>

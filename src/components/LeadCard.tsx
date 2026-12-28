@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { evidenceText, ru } from '@/lib/i18n/ru.ts';
 import { categoryLabel } from '@/lib/leads/categories.ts';
-import type { Client } from '@/lib/crm/model.ts';
+import type { Client, Consent } from '@/lib/crm/model.ts';
 import type { Contact, Lead, ManualMark } from '@/lib/types.ts';
+import { isMessengerUrl } from '@/lib/outreach/channels.ts';
 import { siteTargets } from '@/lib/website/classify.ts';
 import { normalizeUrl } from '@/lib/website/urls.ts';
+import { ContactActions } from './ContactActions.tsx';
 import { StatusBadge } from './status.tsx';
 
 interface Props {
@@ -18,16 +20,19 @@ interface Props {
   client: Client | null;
   onSave: () => Promise<void>;
   onOpenClient: (id: string) => void;
+  onConsent: (consent: Consent | null) => Promise<void>;
+  onOverride: (channel: string) => Promise<void>;
 }
 
 function Contacts({ title, items, href, demo }: { title: string; items: Contact[]; href: (v: string) => string | null; demo?: boolean }) {
+  // Ссылка на мессенджер открывается только через блок «Связаться» с его предупреждением.
   return (
     <>
       <dt>{title}</dt>
       <dd>
         {items.length === 0 && <span className="muted">{ru.card.none}</span>}
         {items.map((item) => {
-          const link = demo ? null : href(item.value);
+          const link = demo || isMessengerUrl(item.value) ? null : href(item.value);
           return (
             <span key={item.value} className="contact">
               {link ? (
@@ -53,7 +58,8 @@ export function googleMapsUrl(lead: Lead): string {
 }
 
 /** Родитель задаёт key={lead.id}, поэтому состояние формы не переезжает между бизнесами. */
-export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave, onOpenClient }: Props) {
+export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave, onOpenClient, onConsent, onOverride }: Props) {
+  const blocked = !!client?.doNotContact;
   const heading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -125,16 +131,22 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave,
       </div>
 
       <dl>
-        <Contacts title={ru.card.phone} items={lead.phones} href={(v) => `tel:${v.replace(/[^\d+]/g, '')}`} />
-        <Contacts title={ru.card.email} items={lead.emails} href={(v) => (/^[^\s?&#]+@[^\s?&#]+$/.test(v) ? `mailto:${v}` : null)} demo={demo} />
+        <Contacts title={ru.card.phone} items={lead.phones} href={(v) => (blocked ? null : `tel:${v.replace(/[^\d+]/g, '')}`)} />
+        {/* Письмо открывается только из блока «Связаться». */}
+        <Contacts title={ru.card.email} items={lead.emails} href={() => null} />
         <Contacts title={ru.card.website} items={lead.websites} href={normalizeUrl} demo={demo} />
-        <Contacts title={ru.card.social} items={lead.socials} href={normalizeUrl} demo={demo} />
+        <Contacts title={ru.card.social} items={lead.socials} href={(v) => (blocked ? null : normalizeUrl(v))} demo={demo} />
         <dt>{ru.card.address}</dt>
         <dd>{address || <span className="muted">{ru.card.none}</span>}</dd>
         <dt>{ru.card.sources}</dt>
         <dd>{lead.sources.map((s) => (s === 'OSM' ? 'OpenStreetMap' : s)).join(', ')}</dd>
       </dl>
       {demo && <p className="muted small">{ru.card.fakeLink}</p>}
+
+      <section>
+        <h3>{ru.contact.title}</h3>
+        <ContactActions lead={lead} client={client} demo={demo} onConsent={onConsent} onOverride={onOverride} />
+      </section>
 
       <section>
         <h3>{ru.card.why}</h3>

@@ -1,5 +1,6 @@
 // Все строки интерфейса. Для английской версии достаточно добавить словарь того же вида (тип Dictionary).
 import type { HistoryKind, Stage } from '../crm/model.ts';
+import type { ChannelKind } from '../outreach/channels.ts';
 import type { Evidence, HiddenReason, ManualMark, SiteStatus } from '../types.ts';
 
 const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');
@@ -249,6 +250,32 @@ export const ru = {
     aiSpent: (usd: string) => `В этом месяце потрачено по расчёту приложения: $${usd}.`,
     saveProfile: 'Сохранить настройки',
     badProfile: 'Проверьте поля: почта должна быть настоящим адресом, ссылка начинаться с https://.',
+  },
+  contact: {
+    title: 'Связаться',
+    none: 'Для письма и мессенджера не хватает почты или номера с кодом страны.',
+    channels: { email: 'Почта', whatsapp: 'WhatsApp', telegram: 'Telegram', viber: 'Viber' } satisfies Record<ChannelKind, string>,
+    nothingSent: 'Приложение ничего не отправляет: оно только открывает почту или мессенджер.',
+    blocked: 'Отмечено «не связываться»: кнопки связи заблокированы.',
+    warnTitle: (channel: string, to: string) => `Прежде чем написать: ${channel}, ${to}`,
+    needConsent: 'Нужно согласие получателя.',
+    checked: (date: string, verified: boolean) =>
+      verified ? `Проверено по тексту нормы ${date}.` : `По первоисточнику не проверено (сведения на ${date}).`,
+    disclaimer: 'Это подсказка, а не юридическая консультация.',
+    consentDate: 'Когда получено согласие',
+    consentHow: 'Как получено',
+    consentHowPlaceholder: 'Например: сам попросил написать, по телефону',
+    record: 'Записать согласие',
+    saveAndRecord: 'Сохранить в клиенты и записать согласие',
+    consentNeeded: 'Заполните дату и то, как получено согласие.',
+    consentIs: (date: string, how: string) => `Согласие записано ${date}: ${how}`,
+    removeConsent: 'Удалить запись о согласии',
+    understand: 'Понимаю, что согласия у меня нет, и беру ответственность на себя',
+    openLink: (channel: string) => `Открыть: ${channel}`,
+    cancel: 'Не писать',
+    demoLink: 'В демо ссылки вымышленные и не открываются.',
+    callNote: 'Звонок с предложением услуг в этой стране тоже может требовать согласия.',
+    optoutNote: 'Добавьте в письмо, как отказаться от следующих сообщений.',
   },
   today: {
     title: 'Сегодня',
