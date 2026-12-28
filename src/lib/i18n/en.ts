@@ -399,6 +399,53 @@ export const en: Dictionary = {
       'demo/riscani': 'Riscani, Chisinau (demo)',
     },
   },
+  about: {
+    title: 'About',
+    back: 'Back to the app',
+    lead: 'LeadMap puts businesses with no website found on a map, so that a freelance web developer can offer them one.',
+    sections: [
+      {
+        title: 'The task',
+        items: [
+          'Enter a city, district or address and get a list of businesses with no website found, with their contacts.',
+          'Explain for each one why that conclusion was drawn and what the score is made of.',
+          'Take a client further: notes and a next step, an offer text, a website draft.',
+        ],
+      },
+      {
+        title: 'Architecture',
+        items: [
+          'Next.js (App Router), TypeScript, one project with two modes: private on your own computer and a public demo.',
+          'Businesses: Overture Maps through DuckDB, cross-checked with OpenStreetMap through Overpass; place search by Nominatim.',
+          'Private mode keeps everything in an SQLite file on the computer, behind a password; the server listens to this computer only.',
+          'Demo: invented businesses, changes stay in the browser, a separate build with no database and no live sources.',
+          'Map: MapLibre with OpenFreeMap tiles.',
+        ],
+      },
+      {
+        title: 'Decisions and trade-offs',
+        items: [
+          'SQLite rather than a cloud database: one user, and data about people never leaves the computer.',
+          '“No website found” does not mean “no website”: the status shows what it rests on and can be corrected by hand.',
+          'Duplicate merging is cautious: two rows are better than two branches glued together. Some real duplicates remain.',
+          'Nothing is read or stored from Google: there is only a link for checking by hand.',
+          'The app sends nothing itself: it opens your mail or messenger, and reminds you about consent first.',
+          'Only the name, line of business, city and language are sent to Gemini.',
+        ],
+      },
+    ],
+    measuresTitle: 'Measurements',
+    measuresNote: 'Taken on one home computer, Overture release 2026-12-16.0. The speed of third-party servers varies.',
+    measures: [
+      ['27 Dec 2026', 'The whole of Chisinau (305 km² boundary) with a full OSM cross-check: 15,248 businesses, 8,557 without a website in the sources.'],
+      ['27 Dec 2026', 'Same run: 3,058 records matched with OSM, 5,070 added from OSM.'],
+      ['27 Dec 2026', 'Repeat search of Chisinau from cache: 0.45 s.'],
+      ['27 Dec 2026', 'Interface with 15,248 records: list from cache in 1.8 s, text filter 14–40 ms.'],
+      ['28 Dec 2026', 'Botanica district: first list in 10.61 s, everything in 48.97 s; 2,072 businesses, 1,099 without a website.'],
+      ['28 Dec 2026', 'Duplicate merging in Chisinau: records without a website that absorbed one with a website went from 68 to 11.'],
+    ],
+    sourcesTitle: 'Sources and licences',
+  },
   backup: {
     title: 'Backup',
     hint: 'The file holds clients, settings and marks. It has no Gemini key, password or sessions. Treat it as personal data.',

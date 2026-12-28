@@ -3,8 +3,12 @@
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from './i18n.tsx';
+import { SOURCES } from '@/lib/sources/attribution.ts';
 import type { Area, BBox, Lead } from '@/lib/types.ts';
 import { STATUS_COLORS } from './status.tsx';
+
+// Подложка сама называет OpenFreeMap, OpenMapTiles и OSM. Эта строка нужна, пока она не загрузилась, и для Overture.
+const ATTRIBUTION = [SOURCES[0], SOURCES[3]].map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.credit}</a>`).join(', ');
 
 interface Props {
   styleUrl: string;
@@ -116,7 +120,7 @@ export default function MapView({ styleUrl, dark, leads, selected, area, onSelec
         style: style.current,
         center: [28.83, 47.02],
         zoom: 11,
-        attributionControl: { compact: false, customAttribution: 'Overture Maps Foundation, © OpenStreetMap contributors' },
+        attributionControl: { compact: false, customAttribution: ATTRIBUTION },
         dragRotate: false,
         pitchWithRotate: false,
       });

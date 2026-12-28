@@ -15,6 +15,7 @@ import type { Lead, ManualMark, Mark } from '@/lib/types.ts';
 import { siteTargets } from '@/lib/website/classify.ts';
 import { normalizeUrl } from '@/lib/website/urls.ts';
 import { api } from './api.ts';
+import { Attribution } from './Attribution.tsx';
 import { DemoIntro, useIntro } from './DemoIntro.tsx';
 import { ClientPanel } from './ClientPanel.tsx';
 import { Clients } from './Clients.tsx';
@@ -344,6 +345,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
               </span>
             </div>
           )}
+          <Attribution />
         </section>
 
         <div className="stage">

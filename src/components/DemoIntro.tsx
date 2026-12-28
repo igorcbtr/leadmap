@@ -1,6 +1,7 @@
 'use client';
 
 // Вводная подсказка демо: что это и что нажать. Закрытая больше не открывается сама, вернуть можно меткой «Демо».
+import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { useI18n } from './i18n.tsx';
 import { resetDemo } from './useCrm.ts';
@@ -38,7 +39,9 @@ export function DemoIntro({ onClose, onClients, onExample }: { onClose: () => vo
     <aside className="intro" id="demo-intro" aria-labelledby="intro-title">
       <div>
         <h2 id="intro-title">{t.demo.introTitle}</h2>
-        <p>{t.demo.intro}</p>
+        <p>
+          {t.demo.intro} <Link href="/about">{t.attribution.about}</Link>
+        </p>
         <ol>
           {t.demo.steps.map((step) => (
             <li key={step}>{step}</li>

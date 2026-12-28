@@ -284,3 +284,16 @@ button.demo-badge { min-height: 0; cursor: pointer; font-weight: 400; color: inh
   .intro { flex-wrap: nowrap; }
   .intro > .actions { flex: none; max-width: 380px; justify-content: flex-end; }
 }
+.attribution {
+  display: flex; flex-wrap: wrap; gap: 2px 10px; flex: none; margin-top: auto;
+  padding: 6px 14px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted);
+}
+.attribution a { color: inherit; }
+.about { max-width: 760px; margin: 0 auto; padding: 16px 20px 48px; line-height: 1.55; }
+.about > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.about h1 { font-size: 24px; margin: 16px 0 8px; }
+.about h2 { font-size: 17px; margin: 24px 0 6px; }
+.about ul { padding-left: 20px; margin: 6px 0; }
+.about li { margin: 4px 0; }
+.about a { color: var(--accent); }
+.intro a { color: inherit; font-weight: 600; }
