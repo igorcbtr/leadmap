@@ -12,6 +12,8 @@ import { createProber } from '../website/probe.ts';
 
 function build() {
   const cfg = config();
+  // Демо не должно открыть базу, что бы ни пошло не так выше.
+  if (cfg.demo) throw new Error('В демо личные службы не запускаются');
   const repo = createRepo(openDatabase(path.join(cfg.dataDir, 'leadmap.db')));
   return {
     repo,

@@ -18,9 +18,10 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "e2e": "npm run build && playwright test",
+    "e2e": "npm run build && npm run build:demo && playwright test",
     "smoke": "node --env-file-if-exists=.env.local scripts/smoke.ts",
-    "quality": "node --env-file-if-exists=.env.local scripts/quality.ts"
+    "quality": "node --env-file-if-exists=.env.local scripts/quality.ts",
+    "build:demo": "node scripts/build-demo.ts"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.2",

@@ -8,6 +8,8 @@ const temp = () => mkdtempSync(path.join(tmpdir(), 'leadmap-e2e-'));
 const dataDir = temp();
 process.env.LEADMAP_E2E_CRM_DIR ??= temp();
 const hydrationDir = temp();
+// Демо не должно ничего писать на диск: этой папки не будет и после тестов.
+process.env.LEADMAP_E2E_DEMO_DIR ??= path.join(temp(), 'data');
 const server = (port: number, env: Record<string, string>) => ({
   command: `npx next start -H 127.0.0.1 -p ${port}`,
   url: `http://127.0.0.1:${port}/icon.svg`,
@@ -33,7 +35,7 @@ export default defineConfig({
   ],
   // Геокодер личного режима направлен в закрытый порт: тесты никуда не ходят.
   webServer: [
-    server(3101, { APP_MODE: 'demo' }),
+    server(3101, { APP_MODE: 'demo', DATA_DIR: process.env.LEADMAP_E2E_DEMO_DIR }),
     server(3102, offline(dataDir)),
     server(3103, offline(process.env.LEADMAP_E2E_CRM_DIR)),
     server(3104, offline(hydrationDir)),

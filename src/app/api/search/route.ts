@@ -4,16 +4,9 @@ import { mapArea, searchBody } from '@/lib/search/request.ts';
 import { isAreaTooLarge } from '@/lib/search/service.ts';
 import { app } from '@/lib/server/app.ts';
 import { fail, route } from '@/lib/server/http.ts';
-import { DEMO_AREAS, demoSearch } from '@/lib/sources/demo.ts';
 
 export const POST = route(
-  {
-    body: searchBody,
-    demo: (body, _request, { t }) => {
-      const area = 'bbox' in body ? mapArea(body.bbox) : DEMO_AREAS.find((a) => a.id === body.areaId);
-      return area ? NextResponse.json(demoSearch(area)) : fail(404, t.search.nothing);
-    },
-  },
+  { body: searchBody },
   (body, _request, { t }) => {
     const { repo, search } = app();
     const area = 'bbox' in body ? mapArea(body.bbox) : repo.getArea(body.areaId);

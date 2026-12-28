@@ -1,6 +1,7 @@
 'use client';
 
 // Язык интерфейса в браузере. Начальное значение приходит с сервера, выбор запоминается в cookie.
+import { config as zodConfig } from 'zod';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { dict, LANG_COOKIE, type Dictionary, type UiLang } from '@/lib/i18n/index.ts';
 
@@ -11,6 +12,9 @@ interface I18n {
 }
 
 const Context = createContext<I18n>({ lang: 'ru', t: dict('ru'), setLang: () => {} });
+
+// Zod проверяет, можно ли собирать код из строки, а CSP это запрещает и считает нарушением.
+zodConfig({ jitless: true });
 
 export function LangProvider({ initial, children }: { initial: UiLang; children: React.ReactNode }) {
   const [lang, set] = useState(initial);

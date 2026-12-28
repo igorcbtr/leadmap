@@ -1,5 +1,6 @@
 // Настройки из переменных окружения. Только для сервера.
 import path from 'node:path';
+import { isDemo, mapStyles } from './public-config.ts';
 
 const num = (value: string | undefined, fallback: number) => {
   const n = Number(value);
@@ -10,14 +11,13 @@ export function config() {
   const env = process.env;
   const contact = env.GEOCODER_CONTACT?.trim();
   return {
-    demo: env.APP_MODE === 'demo',
+    demo: isDemo(env),
     dataDir: path.resolve(/* turbopackIgnore: true */ env.DATA_DIR || 'data'),
     nominatimUrl: (env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(/\/$/, ''),
     overpassUrl: env.OVERPASS_URL || 'https://overpass.private.coffee/api/interpreter',
     osmEnabled: env.OSM_ENABLED !== 'false',
     userAgent: `LeadMap/0.1 (local personal app${contact ? `; ${contact}` : ''})`,
-    mapStyle: env.MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron',
-    mapStyleDark: env.MAP_STYLE_URL_DARK || 'https://tiles.openfreemap.org/styles/dark',
+    ...mapStyles(env),
     maxAreaKm2: num(env.MAX_AREA_KM2, 3000),
     osmMaxAreaKm2: num(env.OSM_MAX_AREA_KM2, 700),
     minConfidence: num(env.MIN_CONFIDENCE, 0.6),

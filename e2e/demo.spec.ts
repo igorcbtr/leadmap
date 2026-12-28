@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { distanceMeters } from '../src/lib/geo.ts';
 import { DEMO_PLACES } from '../src/lib/sources/demo.ts';
@@ -128,6 +129,37 @@ test('изменения и чужие сервисы в демо закрыты
   expect((await request.delete('/api/clients/x')).status()).toBe(403);
   expect((await request.put('/api/settings', { data: {} })).status()).toBe(403);
   for (const url of ['/api/clients', '/api/clients/export']) expect((await request.get(url)).status(), url).toBe(403);
+  // Экранов пароля в демо нет совсем.
+  for (const url of ['/login', '/setup']) expect((await request.get(url)).status(), url).toBe(404);
+  expect(existsSync(process.env.LEADMAP_E2E_DEMO_DIR!), 'демо не пишет на диск').toBe(false);
+});
+
+test('заголовки защиты не мешают карте и предпросмотру сайта', async ({ page }) => {
+  const violations: string[] = [];
+  await page.exposeFunction('reportViolation', (text: string) => violations.push(text));
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      (window as unknown as { reportViolation: (s: string) => void }).reportViolation(`${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+  const response = await page.goto('/');
+  const headers = response!.headers();
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['content-security-policy']).not.toContain('unsafe-eval');
+  expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+
+  await expect(page.locator('[data-moving="false"]')).toBeVisible();
+  await rows(page).first().click();
+  await card(page).getByRole('button', { name: 'Сохранить в клиенты' }).click();
+  await card(page).getByRole('button', { name: 'Открыть клиента' }).click();
+  const client = page.getByRole('dialog');
+  await client.getByRole('button', { name: 'Сделать черновик по шаблону' }).click();
+  await expect(client.frameLocator('iframe[title="Предпросмотр сайта"]').locator('h1')).toBeVisible();
+  await client.getByLabel('Что написать').selectOption('flyer');
+  await client.getByRole('button', { name: 'Сделать по шаблону' }).click();
+  await expect(client.frameLocator('iframe[title="Как будет выглядеть листовка"]').getByRole('img', { name: 'QR' })).toBeVisible();
+  expect(violations).toEqual([]);
 });
 
 test.describe('телефон 375 px', () => {

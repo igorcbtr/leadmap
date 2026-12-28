@@ -11,11 +11,9 @@ export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   const cfg = config();
-  if (!cfg.demo) {
-    const { local, signedIn } = await pageAccess();
-    if (!local) return <main className="auth">{dict(await pageLang()).auth.onlyLocal}</main>;
-    if (!hasPassword(app().repo)) redirect('/setup');
-    if (!signedIn) redirect('/login');
-  }
-  return <App demo={cfg.demo} mapStyle={cfg.mapStyle} mapStyleDark={cfg.mapStyleDark} />;
+  const { local, signedIn } = await pageAccess();
+  if (!local) return <main className="auth">{dict(await pageLang(false)).auth.onlyLocal}</main>;
+  if (!hasPassword(app().repo)) redirect('/setup');
+  if (!signedIn) redirect('/login');
+  return <App demo={false} mapStyle={cfg.mapStyle} mapStyleDark={cfg.mapStyleDark} />;
 }

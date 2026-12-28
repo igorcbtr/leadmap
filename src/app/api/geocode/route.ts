@@ -3,13 +3,9 @@ import { z } from 'zod';
 import { isGeocoderUnavailable } from '@/lib/geocode/nominatim.ts';
 import { app } from '@/lib/server/app.ts';
 import { fail, route } from '@/lib/server/http.ts';
-import { demoGeocode } from '@/lib/sources/demo.ts';
 
 export const POST = route(
-  {
-    body: z.object({ query: z.string().trim().min(2).max(200) }),
-    demo: ({ query }) => NextResponse.json({ areas: demoGeocode(query) }),
-  },
+  { body: z.object({ query: z.string().trim().min(2).max(200) }) },
   async ({ query }, _request, { lang, t }) => {
     try {
       return NextResponse.json({ areas: await app().geocoder.search(query, lang) });
