@@ -21,5 +21,7 @@ export function config() {
     maxAreaKm2: num(env.MAX_AREA_KM2, 3000),
     osmMaxAreaKm2: num(env.OSM_MAX_AREA_KM2, 700),
     minConfidence: num(env.MIN_CONFIDENCE, 0.6),
+    geminiKey: env.GEMINI_API_KEY?.trim() ?? '',
+    geminiModel: env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash',
   };
 }

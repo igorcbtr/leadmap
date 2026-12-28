@@ -7,6 +7,7 @@ import { categoryLabel } from '@/lib/leads/categories.ts';
 import { formatDate } from './Clients.tsx';
 import { ContactActions } from './ContactActions.tsx';
 import { StatusBadge } from './status.tsx';
+import { TextsPanel } from './TextsPanel.tsx';
 import type { Crm } from './useCrm.ts';
 
 const historyDetail = (kind: string, detail = '') => (kind === 'stage' ? ru.crm.stages[detail as Stage] : detail);
@@ -166,6 +167,11 @@ export function ClientPanel({ crm, client, onClose }: { crm: Crm; client: Client
           {client.notifiedAt ? ru.crm.undoNotified : ru.crm.markNotified}
         </button>
         <p className="muted small">{ru.crm.notifyHint}</p>
+      </section>
+
+      <section aria-labelledby="texts-title">
+        <h3 id="texts-title">{ru.texts.title}</h3>
+        {client.doNotContact ? <p className="error">{ru.texts.blocked}</p> : <TextsPanel crm={crm} client={client} />}
       </section>
 
       <details>

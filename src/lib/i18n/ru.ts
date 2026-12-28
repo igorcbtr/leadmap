@@ -1,6 +1,8 @@
 // Все строки интерфейса. Для английской версии достаточно добавить словарь того же вида (тип Dictionary).
 import type { HistoryKind, Stage } from '../crm/model.ts';
 import type { ChannelKind } from '../outreach/channels.ts';
+import type { AiFailure } from '../outreach/gemini.ts';
+import type { Lang, TextKind } from '../outreach/types.ts';
 import type { Evidence, HiddenReason, ManualMark, SiteStatus } from '../types.ts';
 
 const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');
@@ -276,6 +278,40 @@ export const ru = {
     demoLink: 'В демо ссылки вымышленные и не открываются.',
     callNote: 'Звонок с предложением услуг в этой стране тоже может требовать согласия.',
     optoutNote: 'Добавьте в письмо, как отказаться от следующих сообщений.',
+  },
+  texts: {
+    title: 'Тексты',
+    kind: 'Что написать',
+    kinds: { message: 'Сообщение', reply: 'Ответ на обращение', visit: 'Сценарий визита', flyer: 'Листовка с QR' } satisfies Record<TextKind, string>,
+    lang: 'Язык',
+    langs: { ru: 'Русский', ro: 'Română', en: 'English' } satisfies Record<Lang, string>,
+    template: 'Сделать по шаблону',
+    ai: 'Написать с Gemini',
+    writing: 'Пишу…',
+    byTemplate: 'Это шаблон.',
+    byAi: (model: string) => `Написал Gemini (${model}). Перечитайте перед отправкой.`,
+    noKey: 'Ключ Gemini не задан: работают шаблоны. Как добавить ключ, описано в docs/gemini.md.',
+    demo: 'В демо тексты делаются по шаблону, Gemini не вызывается.',
+    privacy: 'В Gemini уходят только название, вид деятельности, город и язык. На бесплатном уровне Google может использовать запросы для улучшения своих продуктов, их могут читать люди.',
+    headline: 'Заголовок или тема',
+    body: 'Текст',
+    copy: 'Скопировать',
+    copied: 'Скопировано.',
+    copyFailed: 'Не получилось скопировать: выделите текст и скопируйте вручную.',
+    print: 'Печать',
+    preview: 'Как будет выглядеть листовка',
+    noContacts: 'Заполните «Мои контакты и настройки» на вкладке «Клиенты»: без них не будет подписи и QR-кода.',
+    blocked: 'Отмечено «не связываться»: тексты и черновик сайта не делаются.',
+    hasSite: 'У бизнеса есть сайт, поэтому текст сделан по шаблону.',
+    failure: {
+      noKey: 'Ключ Gemini не задан. Показан шаблон.',
+      limit: 'Достигнут месячный предел расходов на Gemini. Показан шаблон.',
+      rate: 'Gemini отклонил запрос: превышен лимит (429). Повторите позже. Показан шаблон.',
+      timeout: 'Gemini не ответил вовремя. Показан шаблон.',
+      refused: 'Gemini не стал отвечать или оборвал ответ. Показан шаблон.',
+      invalid: 'Ответ Gemini не прошёл проверку. Показан шаблон.',
+      error: 'Не удалось связаться с Gemini. Проверьте ключ, название модели и интернет. Показан шаблон.',
+    } satisfies Record<AiFailure, string>,
   },
   today: {
     title: 'Сегодня',

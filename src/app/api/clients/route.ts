@@ -7,8 +7,8 @@ import { app } from '@/lib/server/app.ts';
 import { fail, route } from '@/lib/server/http.ts';
 
 export const GET = route({}, () => {
-  const { repo } = app();
-  return NextResponse.json({ clients: repo.clients(), settings: readSettings(repo) });
+  const { repo, writer } = app();
+  return NextResponse.json({ clients: repo.clients(), settings: readSettings(repo), ai: writer.status() });
 });
 
 export const POST = route({ body: z.strictObject({ placeId: z.string().max(100) }) }, ({ placeId }) => {

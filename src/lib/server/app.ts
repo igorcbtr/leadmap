@@ -4,6 +4,7 @@ import { config } from '../config.ts';
 import { openDatabase } from '../db/index.ts';
 import { createRepo } from '../db/repo.ts';
 import { createNominatim } from '../geocode/nominatim.ts';
+import { createWriter } from '../outreach/gemini.ts';
 import { createSearchService } from '../search/service.ts';
 import { createOsmSource } from '../sources/osm.ts';
 import { cachedFileIndex, createOvertureSource } from '../sources/overture.ts';
@@ -24,6 +25,7 @@ function build() {
       minConfidence: cfg.minConfidence,
     }),
     prober: createProber({ userAgent: cfg.userAgent }),
+    writer: createWriter({ apiKey: cfg.geminiKey, model: cfg.geminiModel, repo }),
   };
 }
 

@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { identityIndex, identityKeys } from '@/lib/crm/identity.ts';
 import { applyPatch, createClient, type Client, type Patch } from '@/lib/crm/model.ts';
-import { DEFAULT_SETTINGS, type Settings } from '@/lib/outreach/types.ts';
+import { templateText } from '@/lib/outreach/templates.ts';
+import { DEFAULT_SETTINGS, type AiStatus, type Lang, type OutreachText, type Settings, type TextKind } from '@/lib/outreach/types.ts';
 import type { Lead } from '@/lib/types.ts';
 import { api } from './api.ts';
 
@@ -15,9 +16,11 @@ interface State {
   settings: Settings;
   /** Только демо: ключи удалённых бизнесов. На сервере вместо них хэши. */
   removed: string[];
+  /** null: демо или ещё не загружено. */
+  ai: AiStatus | null;
 }
 
-const EMPTY: State = { clients: [], settings: DEFAULT_SETTINGS, removed: [] };
+const EMPTY: State = { clients: [], settings: DEFAULT_SETTINGS, removed: [], ai: null };
 
 function readDemo(): State {
   if (typeof window === 'undefined') return EMPTY;
@@ -119,7 +122,17 @@ export function useCrm(demo: boolean) {
     [demo, update],
   );
 
-  return { demo, clients: state.clients, settings: state.settings, error, reload, find, isRemoved, save, patch, remove, saveSettings };
+  const generate = useCallback(
+    async (client: Client, kind: TextKind, lang: Lang, useAi: boolean): Promise<OutreachText> => {
+      if (demo) return templateText(client.lead, kind, lang, state.settings.sender);
+      const { text, ai } = await api<{ text: OutreachText; ai: AiStatus }>('/api/texts', { body: { clientId: client.id, kind, lang, ai: useAi } });
+      update((s) => ({ ...s, ai }));
+      return text;
+    },
+    [demo, state.settings.sender, update],
+  );
+
+  return { demo, ai: state.ai, generate, clients: state.clients, settings: state.settings, error, reload, find, isRemoved, save, patch, remove, saveSettings };
 }
 
 export type Crm = ReturnType<typeof useCrm>;
