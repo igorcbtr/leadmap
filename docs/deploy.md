@@ -19,9 +19,8 @@
 Не попадёт (перечислено в `.gitignore`): `data/` (ваша база клиентов и кэш), `.env.local` и другие `.env*`, кроме
 образца `.env.example`, `private/`, `node_modules/`, результаты сборки и тестов.
 
-**Имя и почта в коммитах** (коммит: записанное в git изменение) видны всем в открытом репозитории. Личной почты и
-личных документов в подготовленной истории нет: там стоит имя и временный адрес
-`igor-cibotaru@users.noreply.invalid`. Его надо заменить на ваш до первой отправки (шаг 1).
+**Имя и почта в коммитах** (коммит: записанное в git изменение) видны всем в открытом репозитории. Личной почты в
+истории нет: там имя автора и служебный адрес GitHub (`noreply`).
 
 ## Шаг 0. Проверка на своём компьютере
 
@@ -40,31 +39,17 @@ git status           # не должно быть незаписанных из�
 
 ## Шаг 1. GitHub
 
-### Учётная запись и скрытая почта
+### Почта в новых коммитах
 
-1. Заведите учётную запись на [github.com](https://github.com), если её нет.
-2. Нажмите на свою картинку справа вверху → **Settings** → **Emails** → включите **Keep my email addresses private**
-   ([справка](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)).
-3. Там же GitHub покажет ваш адрес `noreply`, обычно вида `ЦИФРЫ+логин@users.noreply.github.com`
-   ([формат](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference)). Скопируйте его.
-
-### Поставить этот адрес в проект
-
-**Важно:** без этой настройки новые коммиты возьмут почту из общих настроек git на компьютере, и она окажется в
-открытом репозитории. Поэтому адрес задаётся в настройках именно этого репозитория (без `--global`):
+Служебный адрес уже задан в настройках этого репозитория, менять ничего не нужно. Если вы скачаете проект на другой
+компьютер, задайте его там заново: иначе новые коммиты возьмут почту из общих настроек git, и она станет видна всем.
+Адрес показан на GitHub: **Settings** → **Emails**, при включённом **Keep my email addresses private**
+([справка](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address)).
 
 ```sh
 cd ~/leadmap
 git config user.name "Igor Cibotaru"
 git config user.email "ВАШ_АДРЕС_NOREPLY"
-```
-
-Потом замените временный адрес в уже записанной истории. Нужна программа
-[git-filter-repo](https://github.com/newren/git-filter-repo) (`brew install git-filter-repo`). Сначала сделайте копию
-всей папки проекта, затем:
-
-```sh
-git filter-repo --force --email-callback 'return b"ВАШ_АДРЕС_NOREPLY" if email == b"igor-cibotaru@users.noreply.invalid" else email'
 ```
 
 ### Проверить перед отправкой
@@ -75,7 +60,7 @@ git filter-repo --force --email-callback 'return b"ВАШ_АДРЕС_NOREPLY" if
 git log --all --format='%an <%ae>%n%cn <%ce>' | sort | uniq -c
 ```
 
-Должна остаться одна строка с вашим адресом `noreply`. Видите другой адрес: не отправляйте.
+Должна быть одна строка с вашим адресом `noreply`. Видите другой адрес: не отправляйте.
 
 ### Отправить
 
