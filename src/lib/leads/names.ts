@@ -71,6 +71,20 @@ export const FILLER_WORDS = new Set(
 /** Город и страна: не отличают один бизнес от другого. Города поиска добавляются из адресов записей. */
 export const PLACE_WORDS = new Set(words('chisinau kishinev kishineu moldova moldovei md mun municipiul gorod'));
 
+/** Слова, которыми называют услугу или товар, а не конкретный бизнес. */
+const SERVICE_WORDS = new Set(
+  words(
+    'auto avto taxi taksi draperii perdele epilare epilatsiia depilare cu ceara sugaring shugaring manichiura pedichiura manikur pedikur unghii nogti ' +
+      'reparatii reparatia remont vulcanizare shinomontaj croitorie atele flori cveti mobila mebel usi dveri ferestre okna termopane ' +
+      'imprimare pechat copiere foto coafor tuns masaj masaj curatenie uborka himchistka kliuchi chei ceasuri chasi telefoane telefonov produse alimentare produkti',
+  ),
+);
+
+/** Название целиком из общих слов: «Spălătorie auto», «Ремонт телефонов». */
+export function isDescriptive(name: string): boolean {
+  return nameWords(name).every((w) => SERVICE_WORDS.has(w) || TYPE_WORDS.has(w) || FILLER_WORDS.has(w) || PLACE_WORDS.has(w));
+}
+
 /** Название для подсчёта одинаковых: все слова по порядку, без города. */
 export function normalizedName(name: string): string {
   const all = nameWords(name);

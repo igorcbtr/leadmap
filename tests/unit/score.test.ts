@@ -3,6 +3,7 @@ import { ru } from '@/lib/i18n/ru.ts';
 import { categoryLabel } from '@/lib/leads/categories.ts';
 import { EMPTY_HISTORY, evaluate, evaluateAll } from '@/lib/leads/evaluate.ts';
 import { DEFAULT_FILTERS, filterLeads } from '@/lib/leads/filter.ts';
+import type { Place } from '@/lib/types.ts';
 import { contact, lead, place } from './helpers.ts';
 
 describe('score', () => {
@@ -33,10 +34,28 @@ describe('score', () => {
       expect(filterLeads([l], { ...DEFAULT_FILTERS, showHidden: [...l.hidden] })).toHaveLength(1);
     }
   });
-  it('три точки с одним названием считаются сетью', () => {
-    const points = [0, 1, 2].map((i) => place({ id: `p${i}`, name: 'Laminta', lat: 47 + i / 100 }));
-    expect(evaluateAll(points, EMPTY_HISTORY).every((l) => l.hidden.includes('chain'))).toBe(true);
-    expect(evaluateAll(points.slice(0, 2), EMPTY_HISTORY).some((l) => l.hidden.includes('chain'))).toBe(false);
+  const points = (name: string, over: Partial<Place>[] = [{}, {}, {}]) =>
+    over.map((o, i) => place({ id: `p${i}`, name, category: 'grocery_store', lat: 47 + i / 100, ...o }));
+  const chained = (list: Place[]) => evaluateAll(list, EMPTY_HISTORY).filter((l) => l.hidden.includes('chain')).length;
+
+  it('сеть по названию: нужен бренд, общий телефон или страница', () => {
+    expect(chained(points('Laminta', [{ brand: 'Laminta' }, {}, {}]))).toBe(3);
+    const shared = { phones: [contact('+37322000000')] };
+    expect(chained(points('Zorilor', [shared, shared, shared]))).toBe(3);
+    expect(chained(points('Zorilor', [shared, shared, {}]))).toBe(0);
+    // Две точки не сеть; остаётся скрытой только запись с брендом.
+    expect(chained(points('Laminta', [{ brand: 'Laminta' }, {}]))).toBe(1);
+  });
+  it('без второго признака: одна категория и название из двух своих слов', () => {
+    expect(chained(points('Vesta Discounter'))).toBe(3);
+    expect(chained(points('Vesta Discounter', [{}, {}, { category: 'pharmacy' }]))).toBe(0);
+    for (const name of ['Miradis', 'Muza', 'Levant', 'Salon Dorina']) expect(chained(points(name))).toBe(0);
+  });
+  it('описательное название не сеть, даже с общим телефоном', () => {
+    const shared = { phones: [contact('+37322000000')] };
+    for (const name of ['Spălătorie auto', 'Epilare cu ceară, sugaring', 'Draperii', 'Taxi']) {
+      expect(chained(points(name, [shared, shared, shared]))).toBe(0);
+    }
   });
   it('отметка «закрыто» обнуляет балл, отметка на дубле тоже действует', () => {
     const history = { checks: new Map(), marks: new Map([['old', { mark: 'closed' as const, url: null, at: '2026-12-01' }]]) };
