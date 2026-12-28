@@ -254,3 +254,14 @@ textarea { resize: vertical; }
   .card { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 66%; border-radius: 16px 16px 0 0; border-bottom: 0; }
   input:not([type='checkbox'], [type='radio'], [type='range']), select { font-size: 16px; }
 }
+
+.lang-toggle {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Место под «Сохранено.» занято заранее: строка появляется при уходе из поля, то есть посреди щелчка,
+   и без этого кнопка под курсором успевает съехать. */
+.texts > p[role='status'] {
+  min-height: 1.6em;
+}

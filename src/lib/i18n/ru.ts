@@ -1,10 +1,11 @@
-// Все строки интерфейса. Для английской версии достаточно добавить словарь того же вида (тип Dictionary).
+// Все строки интерфейса на русском. en.ts обязан повторять эту форму: это проверяют типы (Dictionary).
 import type { HistoryKind, Stage } from '../crm/model.ts';
 import type { ChannelKind } from '../outreach/channels.ts';
 import type { AiFailure } from '../outreach/gemini.ts';
 import type { Lang, TextKind } from '../outreach/types.ts';
 import type { SiteTemplate } from '../site/schema.ts';
-import type { Evidence, HiddenReason, ManualMark, SiteStatus } from '../types.ts';
+import type { Evidence, HiddenReason, ManualMark, OsmReason, SiteStatus } from '../types.ts';
+import type { EvidenceCode, RuleCode, ScoreCode } from './codes.ts';
 
 const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');
 
@@ -14,12 +15,12 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
 }
 
-export const businesses = (n: number) =>
+const businesses = (n: number) =>
   `${n.toLocaleString('ru-RU')} ${plural(n, 'бизнес', 'бизнеса', 'бизнесов')}`;
 
 const p = (e: Evidence, key: string) => String(e.params?.[key] ?? '');
 
-const EVIDENCE: Record<string, (e: Evidence) => string> = {
+const EVIDENCE = {
   manualNoSite: (e) => `Вы отметили ${date(e.at)}: сайта нет.`,
   manualHasSite: (e) => `Вы отметили ${date(e.at)}: сайт есть${p(e, 'url') ? ` (${p(e, 'url')})` : ''}.`,
   siteListed: (e) => `Указан сайт ${p(e, 'host')}${p(e, 'source') ? ` (источник: ${p(e, 'source')})` : ''}.`,
@@ -41,12 +42,14 @@ const EVIDENCE: Record<string, (e: Evidence) => string> = {
   osmNoSite: () => 'В OpenStreetMap у этого бизнеса сайт тоже не указан.',
   osmOnly: () => 'Бизнес есть только в OpenStreetMap: этого мало, чтобы судить о сайте.',
   osmNotMatched: () => 'Пара в OpenStreetMap не найдена, перепроверить не с чем.',
-};
+} satisfies Record<EvidenceCode, (e: Evidence) => string>;
 
 export const ru = {
+  businesses,
+  evidence: EVIDENCE,
+  lang: { switchTo: 'Switch to English', code: 'EN', hint: 'en' },
   appName: 'LeadMap',
   tagline: 'Бизнесы, у которых не найден сайт',
-  demoBadge: 'Демо: все бизнесы выдуманы',
   search: {
     label: 'Город, район или адрес',
     placeholder: 'Например: Кишинёв, Ботаника или ул. Пушкина 22',
@@ -69,6 +72,7 @@ export const ru = {
   },
   results: {
     title: 'Результаты',
+    all: 'все',
     shown: (shown: number, total: number) => `Показано ${shown.toLocaleString('ru-RU')} из ${total.toLocaleString('ru-RU')}`,
     start: 'Введите город, район или адрес либо подвиньте карту и нажмите «Искать в этой области».',
     emptyArea: 'В этой области бизнесы не нашлись. Попробуйте область побольше.',
@@ -134,6 +138,7 @@ export const ru = {
     source: (s: string) => `источник: ${s}`,
     sources: 'Источники записи',
     google: 'Открыть в Google Картах',
+    demoSource: 'демо',
     check: 'Проверить сайт',
     checking: 'Проверяю…',
     nothingToCheck: 'Проверять нечего: нет ни сайта, ни своего домена почты.',
@@ -161,8 +166,13 @@ export const ru = {
     government: 'Госучреждение',
     nonbusiness: 'Не бизнес',
     closed: 'Закрыто',
-  } as Record<string, string>,
+  } satisfies Record<ScoreCode, string>,
+  categoryUnknown: 'Вид деятельности не указан',
+  otherGroup: 'Прочее',
   map: {
+    zoomIn: 'Приблизить',
+    zoomOut: 'Отдалить',
+    title: 'Карта',
     label: 'Карта бизнесов',
     unavailable: 'Карта недоступна в этом браузере. Список работает.',
   },
@@ -368,15 +378,68 @@ export const ru = {
       `Область слишком большая (${km2.toLocaleString('ru-RU')} км², предел ${max.toLocaleString('ru-RU')} км²). Уточните район или приблизьте карту.`,
     geocoderBusy: 'Сервис поиска мест занят или недоступен. Повторите через минуту.',
     overture: 'Не удалось загрузить данные Overture. Проверьте интернет и повторите.',
-    osmBusy: 'сервер Overpass занят.',
-    osmDown: 'сервер Overpass недоступен.',
-    osmOff: 'она отключена в настройках.',
-    osmTooLarge: (max: number) => `область больше ${max} км².`,
+  },
+  osmReason: {
+    busy: () => 'сервер Overpass занят.',
+    down: () => 'сервер Overpass недоступен.',
+    off: () => 'она отключена в настройках.',
+    tooLarge: (max: number) => `область больше ${max} км².`,
+  } satisfies Record<OsmReason, (max: number) => string>,
+  rules: {
+    MD: 'Молдова: рекламные письма и звонки требуют согласия, в том числе от юрлиц (закон 72/2025, ст. 124; закон 284/2004). Текст ст. 124 видели только в отрывках.',
+    RU: 'Россия: реклама по телефону, почте и сообщениями только с предварительного согласия (38-ФЗ «О рекламе», ст. 18, ч. 1; редакция от 04.08.2026, неофициальная копия).',
+    GE: 'Грузия: нужно согласие получателя.',
+    UA: 'Украина: коммерческое сообщение возможно, если получатель может отказаться от следующих (закон об электронной коммерции, ст. 10). Официальный текст здесь не открылся.',
+    KZ: 'Казахстан: правила не выяснены. Считайте, что нужно согласие.',
+    other: 'Правила этой страны не проверены. Считайте, что сначала нужно согласие.',
+  } satisfies Record<RuleCode, string>,
+  platforms: {
+    whatsapp: 'WhatsApp: правила для бизнеса разрешают писать только тем, кто дал на это согласие.',
+    telegram: 'Telegram: если получатели жалуются на спам, аккаунт временно ограничивают.',
+  },
+  attribution: {
+    label: 'Источники данных',
+    about: 'О проекте',
+  },
+  demo: {
+    badge: 'Демо: все бизнесы выдуманы',
+    introTitle: 'Это демо: все бизнесы, телефоны и клиенты выдуманы',
+    intro: 'LeadMap находит бизнесы без сайта, чтобы веб-разработчик предложил им сайт. Изменения хранятся только в вашем браузере.',
+    steps: [
+      'Нажмите на бизнес в списке: карта покажет точку, карточка объяснит статус и оценку.',
+      'Откройте «Клиенты»: там примеры на разных этапах, с готовыми текстами и черновиками сайтов.',
+      '«Сегодня» покажет, кому пора написать или позвонить.',
+    ],
+    showClients: 'Показать клиентов',
+    openExample: 'Открыть пример клиента',
+    dismiss: 'Понятно',
+    howTo: 'Что это?',
+    reset: 'Сбросить демо',
+    resetWarn: 'Ваши изменения в демо пропадут, вернутся исходные примеры.',
+    resetConfirm: 'Да, сбросить',
+    areas: {
+      'demo/city': 'Кишинёв, Молдова (демо)',
+      'demo/center': 'Центр, Кишинёв (демо)',
+      'demo/botanica': 'Ботаника, Кишинёв (демо)',
+      'demo/buiucani': 'Буюканы, Кишинёв (демо)',
+      'demo/riscani': 'Рышкановка, Кишинёв (демо)',
+    } as Record<string, string>,
+  },
+  backup: {
+    title: 'Резервная копия',
+    hint: 'В файле клиенты, настройки и отметки. Ключа Gemini, пароля и входов в нём нет. Храните файл как личные данные.',
+    download: 'Скачать копию',
+    restore: 'Восстановить из копии',
+    file: 'Файл копии',
+    confirm: (incoming: number, current: number, date: string) =>
+      `В копии от ${date} клиентов: ${incoming}. Сейчас в приложении: ${current}. Клиенты, настройки и отметки будут заменены содержимым копии.`,
+    yes: 'Да, восстановить',
+    no: 'Отмена',
+    done: (clients: number) => `Восстановлено клиентов: ${clients}. Прежнее состояние сохранено в папке data.`,
+    skipped: (n: number) => `Не возвращены удалённые вами ранее: ${n}.`,
+    bad: 'Это не файл копии LeadMap или он повреждён. Ничего не изменено.',
+    tooBig: 'Файл слишком большой.',
   },
 };
 
 export type Dictionary = typeof ru;
-
-export function evidenceText(evidence: Evidence): string {
-  return EVIDENCE[evidence.code]?.(evidence) ?? evidence.code;
-}

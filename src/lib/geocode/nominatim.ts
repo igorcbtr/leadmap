@@ -1,6 +1,7 @@
 // Геокодер Nominatim. Правила https://operations.osmfoundation.org/policies/nominatim/ соблюдаются здесь:
 // не чаще 1 запроса в секунду на всё приложение, кэш, свой User-Agent, только по явной команде пользователя.
 import type { Repo } from '../db/repo.ts';
+import type { UiLang } from '../i18n/lang.ts';
 import { bboxAreaKm2, bboxAround } from '../geo.ts';
 import { createQueue } from '../throttle.ts';
 import type { Area, BBox, PolygonGeometry } from '../types.ts';
@@ -18,7 +19,7 @@ const TRANSPORT = new Set(['station', 'halt', 'stop', 'platform', 'bus_stop', 'b
 const STREET = /\d|(^|\s)(улица|ул|проспект|пр|бульвар|переулок|шоссе|площадь|strada|str|bd|bulevardul|soseaua|calea|street|st|avenue|ave|road|rd)(\.|\s|$)/iu;
 
 export interface Geocoder {
-  search(query: string): Promise<Area[]>;
+  search(query: string, lang?: UiLang): Promise<Area[]>;
 }
 
 export interface NominatimResult {
@@ -85,8 +86,8 @@ export function createNominatim(options: {
   const fetchImpl = options.fetchImpl ?? fetch;
 
   /** Один запрос к серверу через общую очередь и кэш. viewbox: искать только внутри рамки. */
-  async function request(text: string, viewbox?: BBox): Promise<Area[]> {
-    const key = `geocode2:${options.url}:ru:${text.toLowerCase()}${viewbox ? `:${viewbox.join(',')}` : ''}`;
+  async function request(text: string, lang: UiLang, viewbox?: BBox): Promise<Area[]> {
+    const key = `geocode2:${options.url}:${lang}:${text.toLowerCase()}${viewbox ? `:${viewbox.join(',')}` : ''}`;
     const load = () => options.repo.getCache<Area[]>(key, CACHE_MS)?.data;
     return (
       load() ??
@@ -101,13 +102,13 @@ export function createNominatim(options: {
           limit: '6',
           polygon_geojson: '1',
           polygon_threshold: '0.001',
-          'accept-language': 'ru',
+          'accept-language': lang,
           ...(viewbox && { viewbox: viewbox.join(','), bounded: '1' }),
         }).toString();
         let results: NominatimResult[];
         try {
           const response = await fetchImpl(url, {
-            headers: { 'User-Agent': options.userAgent, 'Accept-Language': 'ru' },
+            headers: { 'User-Agent': options.userAgent, 'Accept-Language': lang },
             signal: AbortSignal.timeout(20_000),
           });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -127,21 +128,21 @@ export function createNominatim(options: {
    * «Ботаника, Кишинёв» Nominatim понимает как вокзал: в OSM район называется «сектор Ботаника».
    * Тогда находим город и ищем первую часть внутри него. Это не больше двух запросов сверху.
    */
-  async function districtInCity(text: string, found: Area[]): Promise<Area[]> {
+  async function districtInCity(text: string, lang: UiLang, found: Area[]): Promise<Area[]> {
     const [district, ...rest] = text.split(',').map((part) => part.trim());
     if (!district || !rest.some(Boolean) || STREET.test(district) || found.some((a) => answers(a, district))) return [];
-    const city = (await request(rest.filter(Boolean).join(', '))).find((a) => SETTLEMENT.has(a.kind));
+    const city = (await request(rest.filter(Boolean).join(', '), lang)).find((a) => SETTLEMENT.has(a.kind));
     if (!city) return [];
-    return (await request(district, city.bbox)).filter(isPlace);
+    return (await request(district, lang, city.bbox)).filter(isPlace);
   }
 
   return {
-    async search(query) {
+    async search(query, lang = 'ru') {
       const text = query.trim().replace(/\s+/g, ' ');
-      const found = await request(text);
+      const found = await request(text, lang);
       let extra: Area[] = [];
       try {
-        extra = await districtInCity(text, found);
+        extra = await districtInCity(text, lang, found);
       } catch (error) {
         if (!isGeocoderUnavailable(error)) throw error;
       }

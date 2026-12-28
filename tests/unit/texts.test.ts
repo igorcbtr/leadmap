@@ -120,7 +120,7 @@ describe('Gemini через настоящий SDK и поддельный се�
       baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
       now: () => new Date('2026-12-28T10:00:00Z'),
     });
-    const run = () => generateText(writer, { lead: business, kind: 'message', lang: 'ru', settings: { sender, aiLimitUsd: limit }, useAi: true });
+    const run = () => generateText(writer, { lead: business, kind: 'message', lang: 'ru', settings: { sender, aiLimitUsd: limit }, useAi: true, ui: 'ru' });
     return { requests, repo, writer, run };
   }
   const interaction = (text: string, status = 'completed') => ({
@@ -177,8 +177,8 @@ describe('Gemini через настоящий SDK и поддельный се�
     const repo = createRepo(openDatabase(':memory:'));
     const writer = createWriter({ apiKey: '', model: 'gemini-3.8-flash', repo });
     expect(writer.status().available).toBe(false);
-    expect((await generateText(writer, { lead: business, kind: 'flyer', lang: 'en', settings, useAi: true })).notice).toMatch(/Ключ/);
-    const has = await generateText(writer, { lead: { ...business, status: 'HAS_SITE' }, kind: 'message', lang: 'ru', settings, useAi: true });
+    expect((await generateText(writer, { lead: business, kind: 'flyer', lang: 'en', settings, useAi: true, ui: 'ru' })).notice).toMatch(/Ключ/);
+    const has = await generateText(writer, { lead: { ...business, status: 'HAS_SITE' }, kind: 'message', lang: 'ru', settings, useAi: true, ui: 'ru' });
     expect(has).toMatchObject({ source: 'template', notice: expect.stringMatching(/есть сайт/) });
   });
 });

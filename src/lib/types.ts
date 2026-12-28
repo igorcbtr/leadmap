@@ -121,12 +121,15 @@ export interface Area {
 
 export type SearchPhase = 'queued' | 'overture' | 'osm' | 'done' | 'error' | 'cancelled';
 
+/** Почему сверки нет или она неполная. Текст выбирает интерфейс. */
+export type OsmReason = 'off' | 'tooLarge' | 'down' | 'busy';
+
 export type OsmState =
   | { state: 'pending' }
   | { state: 'ok'; matched: number; added: number }
-  | { state: 'partial'; matched: number; added: number; reason: string }
-  | { state: 'failed'; reason: string }
-  | { state: 'skipped'; reason: string };
+  | { state: 'partial'; matched: number; added: number; reason: OsmReason; max?: number }
+  | { state: 'failed'; reason: OsmReason; max?: number }
+  | { state: 'skipped'; reason: OsmReason; max?: number };
 
 export interface SearchSnapshot {
   id: string;

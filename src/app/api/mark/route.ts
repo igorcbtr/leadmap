@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { refreshClientLeads } from '@/lib/crm/actions.ts';
-import { ru } from '@/lib/i18n/ru.ts';
 import { evaluate } from '@/lib/leads/evaluate.ts';
 import { app } from '@/lib/server/app.ts';
 import { fail, route } from '@/lib/server/http.ts';
@@ -15,10 +14,10 @@ export const POST = route(
       url: z.string().max(300).optional(),
     }),
   },
-  ({ id, mark, url }) => {
+  ({ id, mark, url }, _request, { t }) => {
     const { repo } = app();
     const stored = repo.getPlace(id);
-    if (!stored) return fail(404, ru.errors.generic);
+    if (!stored) return fail(404, t.errors.generic);
     const siteUrl = mark === 'has_site' && url ? normalizeUrl(url) : null;
     repo.setMark(id, mark, siteUrl);
     // Отметка могла стоять на идентификаторе объединённого дубля: снимаем и там.

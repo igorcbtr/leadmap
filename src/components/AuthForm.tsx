@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { ru } from '@/lib/i18n/ru.ts';
+import { LangToggle, useI18n } from './i18n.tsx';
 import { api } from './api.ts';
 import { Logo } from './Logo.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 import { useReady } from './useReady.ts';
 
 export default function AuthForm({ setup }: { setup: boolean }) {
+  const { t } = useI18n();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const ready = useReady();
@@ -16,8 +17,8 @@ export default function AuthForm({ setup }: { setup: boolean }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password'));
-    if (setup && password.length < 8) return setError(ru.auth.short);
-    if (setup && password !== data.get('repeat')) return setError(ru.auth.mismatch);
+    if (setup && password.length < 8) return setError(t.auth.short);
+    if (setup && password !== data.get('repeat')) return setError(t.auth.mismatch);
     setBusy(true);
     setError('');
     try {
@@ -33,19 +34,20 @@ export default function AuthForm({ setup }: { setup: boolean }) {
   return (
     <main className="auth">
       <div className="auth-theme">
+        <LangToggle />
         <ThemeToggle />
       </div>
       <form className="auth-card" method="post" onSubmit={submit} noValidate>
         <Logo />
-        <h1>{setup ? ru.auth.setupTitle : ru.auth.loginTitle}</h1>
-        {setup && <p className="muted">{ru.auth.setupHint}</p>}
+        <h1>{setup ? t.auth.setupTitle : t.auth.loginTitle}</h1>
+        {setup && <p className="muted">{t.auth.setupHint}</p>}
         <label>
-          {ru.auth.password}
+          {t.auth.password}
           <input name="password" type="password" autoComplete={setup ? 'new-password' : 'current-password'} required autoFocus />
         </label>
         {setup && (
           <label>
-            {ru.auth.repeat}
+            {t.auth.repeat}
             <input name="repeat" type="password" autoComplete="new-password" required />
           </label>
         )}
@@ -53,7 +55,7 @@ export default function AuthForm({ setup }: { setup: boolean }) {
           {error}
         </p>
         <button className="primary" disabled={!ready || busy}>
-          {setup ? ru.auth.create : ru.auth.enter}
+          {setup ? t.auth.create : t.auth.enter}
         </button>
       </form>
     </main>

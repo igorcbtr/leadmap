@@ -5,8 +5,8 @@ import { route } from '@/lib/server/http.ts';
 
 export const GET = route(
   {},
-  () =>
-    new Response(toCsv(app().repo.clients()), {
+  (_body, _request, { lang }) =>
+    new Response(toCsv(app().repo.clients(), lang), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="leadmap-clients-${localDate(new Date())}.csv"`,

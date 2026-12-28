@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evidenceText } from '@/lib/i18n/ru.ts';
+import { evidenceText } from '@/lib/i18n/index.ts';
 import type { WebsiteCheck } from '@/lib/types.ts';
 import { classify, siteTargets } from '@/lib/website/classify.ts';
 import { normalizeUrl, ownEmailDomain, urlKind } from '@/lib/website/urls.ts';
@@ -59,7 +59,7 @@ describe('classify', () => {
   it('пусто и без других признаков: UNKNOWN, и нигде не сказано «сайта нет»', () => {
     const result = classify(place());
     expect(result.status).toBe('UNKNOWN');
-    expect(result.evidence.map(evidenceText).join(' ')).not.toMatch(/сайта нет/i);
+    expect(result.evidence.map((e) => evidenceText(e, 'ru')).join(' ')).not.toMatch(/сайта нет/i);
   });
   it('пусто в Overture и у пары в OSM: LIKELY_NO_SITE', () => {
     const matched = place({ osmId: 'osm:n1', sources: ['meta', 'OSM'] });
@@ -100,6 +100,6 @@ describe('classify', () => {
       classify(site, [check(url, 'dns_fail', 1)]),
       classify(place({ emails: [contact('a@aurora.example')], socials: [contact('t.me/a')] })),
     ].flatMap((c) => c.evidence);
-    for (const e of all) expect(evidenceText(e)).not.toBe(e.code);
+    for (const e of all) expect(evidenceText(e, 'ru')).not.toBe(e.code);
   });
 });

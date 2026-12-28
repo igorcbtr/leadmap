@@ -7,9 +7,9 @@ import { refuse, route } from '@/lib/server/http.ts';
 
 export const POST = route(
   { body: z.strictObject({ clientId: z.string().max(100), lang: z.enum(LANGS), ai: z.boolean() }) },
-  async ({ clientId, lang, ai }) => {
+  async ({ clientId, lang, ai }, _request, { lang: ui, t }) => {
     const { repo, writer } = app();
-    const result = await saveNewDraft(repo, writer, { clientId, lang, useAi: ai });
-    return 'error' in result ? refuse(result) : NextResponse.json({ ...result, ai: writer.status() });
+    const result = await saveNewDraft(repo, writer, { clientId, lang, useAi: ai, ui });
+    return 'error' in result ? refuse(result, t) : NextResponse.json({ ...result, ai: writer.status() });
   },
 );

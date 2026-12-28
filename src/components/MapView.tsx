@@ -2,7 +2,7 @@
 
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import { ru } from '@/lib/i18n/ru.ts';
+import { useI18n } from './i18n.tsx';
 import type { Area, BBox, Lead } from '@/lib/types.ts';
 import { STATUS_COLORS } from './status.tsx';
 
@@ -90,12 +90,15 @@ function addLayers(map: maplibregl.Map, data: Data) {
 }
 
 export default function MapView({ styleUrl, dark, leads, selected, area, onSelect, onSearchArea }: Props) {
+  const { t } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const data = useRef<Data>({ leads, selected, area, dark });
   const select = useRef(onSelect);
   const style = useRef(styleUrl);
   const fitted = useRef(false);
+  // Карта создаётся заново при смене языка (key у родителя), поэтому подписи берутся один раз.
+  const labels = useRef(t.map);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -107,8 +110,8 @@ export default function MapView({ styleUrl, dark, leads, selected, area, onSelec
     try {
       maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
       map = new maplibregl.Map({
-      // Подписи кнопок для чтения с экрана.
-      locale: { 'NavigationControl.ZoomIn': 'Приблизить', 'NavigationControl.ZoomOut': 'Отдалить', 'Map.Title': 'Карта' },
+        // Подписи кнопок для чтения с экрана.
+        locale: { 'NavigationControl.ZoomIn': labels.current.zoomIn, 'NavigationControl.ZoomOut': labels.current.zoomOut, 'Map.Title': labels.current.title },
         container: container.current!,
         style: style.current,
         center: [28.83, 47.02],
@@ -210,12 +213,12 @@ export default function MapView({ styleUrl, dark, leads, selected, area, onSelec
 
   return (
     <div className="map-wrap">
-      <div ref={container} className="map" role="region" aria-label={ru.map.label} />
+      <div ref={container} className="map" role="region" aria-label={t.map.label} />
       {failed ? (
-        <p className="map-failed">{ru.map.unavailable}</p>
+        <p className="map-failed">{t.map.unavailable}</p>
       ) : (
         <button type="button" className="search-here" onClick={searchHere}>
-          {ru.search.thisArea}
+          {t.search.thisArea}
         </button>
       )}
     </div>

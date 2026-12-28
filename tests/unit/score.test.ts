@@ -11,7 +11,7 @@ describe('score', () => {
     const best = lead({ phones: [contact('+373 22 123456')], emails: [contact('a@gmail.com')], socials: [contact('https://instagram.com/a')] });
     expect(best.score).toBe(Math.min(100, best.reasons.reduce((s, r) => s + r.delta, 0)));
     expect(best.score).toBeGreaterThan(lead().score);
-    for (const reason of best.reasons) expect(ru.score[reason.code]).toBeTruthy();
+    for (const reason of best.reasons) expect((ru.score as Record<string, string>)[reason.code]).toBeTruthy();
   });
   it('салоны и стоматологии выше прочих', () => {
     expect(lead().score).toBeGreaterThan(lead({ category: 'convenience_store', basicCategory: null }).score);
@@ -77,8 +77,8 @@ describe('фильтры и подписи', () => {
     expect(f({ text: 'зеленый' })).toBe(1);
   });
   it('неизвестная категория читается', () => {
-    expect(categoryLabel('beauty_salon', null, null)).toBe('Салон красоты');
-    expect(categoryLabel('very_new_thing', null, 'shopping')).toBe('Магазины: very new thing');
-    expect(categoryLabel(null, null, null)).toBe('Вид деятельности не указан');
+    expect(categoryLabel('beauty_salon', null, null, 'ru')).toBe('Салон красоты');
+    expect(categoryLabel('very_new_thing', null, 'shopping', 'ru')).toBe('Магазины: very new thing');
+    expect(categoryLabel(null, null, null, 'ru')).toBe('Вид деятельности не указан');
   });
 });

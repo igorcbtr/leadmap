@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { evidenceText, ru } from '@/lib/i18n/ru.ts';
+import { evidenceText } from '@/lib/i18n/index.ts';
+import { useI18n } from './i18n.tsx';
 import { categoryLabel } from '@/lib/leads/categories.ts';
 import type { Client, Consent } from '@/lib/crm/model.ts';
 import type { Contact, Lead, ManualMark } from '@/lib/types.ts';
@@ -25,12 +26,14 @@ interface Props {
 }
 
 function Contacts({ title, items, href, demo }: { title: string; items: Contact[]; href: (v: string) => string | null; demo?: boolean }) {
+  const { t } = useI18n();
+  const source = (s: string) => (s === 'demo' || s === 'демо' ? t.card.demoSource : s);
   // Ссылка на мессенджер открывается только через блок «Связаться» с его предупреждением.
   return (
     <>
       <dt>{title}</dt>
       <dd>
-        {items.length === 0 && <span className="muted">{ru.card.none}</span>}
+        {items.length === 0 && <span className="muted">{t.card.none}</span>}
         {items.map((item) => {
           const link = demo || isMessengerUrl(item.value) ? null : href(item.value);
           return (
@@ -42,7 +45,7 @@ function Contacts({ title, items, href, demo }: { title: string; items: Contact[
               ) : (
                 <span>{item.value}</span>
               )}
-              <span className="muted small">{ru.card.source(item.source)}</span>
+              <span className="muted small">{t.card.source(source(item.source))}</span>
             </span>
           );
         })}
@@ -59,6 +62,7 @@ export function googleMapsUrl(lead: Lead): string {
 
 /** Родитель задаёт key={lead.id}, поэтому состояние формы не переезжает между бизнесами. */
 export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave, onOpenClient, onConsent, onOverride }: Props) {
+  const { t, lang } = useI18n();
   const blocked = !!client?.doNotContact;
   const heading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState('');
@@ -90,9 +94,9 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave,
           <h2 id="card-title" tabIndex={-1} ref={heading}>
             {lead.name}
           </h2>
-          <p className="muted">{categoryLabel(lead.category, lead.basicCategory, lead.categoryGroup)}</p>
+          <p className="muted">{categoryLabel(lead.category, lead.basicCategory, lead.categoryGroup, lang)}</p>
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label={ru.card.close}>
+        <button type="button" className="icon-button" onClick={onClose} aria-label={t.card.close}>
           ✕
         </button>
       </header>
@@ -100,11 +104,11 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave,
       <div className="card-summary">
         <StatusBadge status={lead.status} />
         <span>
-          {ru.card.score}: <strong>{ru.card.scoreOf(lead.score)}</strong>
+          {t.card.score}: <strong>{t.card.scoreOf(lead.score)}</strong>
         </span>
         {lead.hidden.map((reason) => (
           <span key={reason} className="tag">
-            {ru.hidden[reason]}
+            {t.hidden[reason]}
           </span>
         ))}
       </div>
@@ -113,55 +117,55 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave,
         {client ? (
           <>
             <span>
-              {ru.crm.saved}: <strong>{ru.crm.stages[client.stage]}</strong>
+              {t.crm.saved}: <strong>{t.crm.stages[client.stage]}</strong>
             </span>
-            {client.doNotContact && <span className="tag danger">{ru.crm.dnc}</span>}
+            {client.doNotContact && <span className="tag danger">{t.crm.dnc}</span>}
             <button type="button" onClick={() => onOpenClient(client.id)}>
-              {ru.crm.open}
+              {t.crm.open}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="primary" disabled={!!busy} onClick={() => act('save', onSave)}>
-              {ru.crm.save}
+              {t.crm.save}
             </button>
-            <p className="muted small">{ru.crm.saveHint}</p>
+            <p className="muted small">{t.crm.saveHint}</p>
           </>
         )}
       </div>
 
       <dl>
-        <Contacts title={ru.card.phone} items={lead.phones} href={(v) => (blocked ? null : `tel:${v.replace(/[^\d+]/g, '')}`)} />
+        <Contacts title={t.card.phone} items={lead.phones} href={(v) => (blocked ? null : `tel:${v.replace(/[^\d+]/g, '')}`)} />
         {/* Письмо открывается только из блока «Связаться». */}
-        <Contacts title={ru.card.email} items={lead.emails} href={() => null} />
-        <Contacts title={ru.card.website} items={lead.websites} href={normalizeUrl} demo={demo} />
-        <Contacts title={ru.card.social} items={lead.socials} href={(v) => (blocked ? null : normalizeUrl(v))} demo={demo} />
-        <dt>{ru.card.address}</dt>
-        <dd>{address || <span className="muted">{ru.card.none}</span>}</dd>
-        <dt>{ru.card.sources}</dt>
-        <dd>{lead.sources.map((s) => (s === 'OSM' ? 'OpenStreetMap' : s)).join(', ')}</dd>
+        <Contacts title={t.card.email} items={lead.emails} href={() => null} />
+        <Contacts title={t.card.website} items={lead.websites} href={normalizeUrl} demo={demo} />
+        <Contacts title={t.card.social} items={lead.socials} href={(v) => (blocked ? null : normalizeUrl(v))} demo={demo} />
+        <dt>{t.card.address}</dt>
+        <dd>{address || <span className="muted">{t.card.none}</span>}</dd>
+        <dt>{t.card.sources}</dt>
+        <dd>{lead.sources.map((s) => (s === 'OSM' ? 'OpenStreetMap' : s === 'demo' || s === 'демо' ? t.card.demoSource : s)).join(', ')}</dd>
       </dl>
-      {demo && <p className="muted small">{ru.card.fakeLink}</p>}
+      {demo && <p className="muted small">{t.card.fakeLink}</p>}
 
       <section>
-        <h3>{ru.contact.title}</h3>
+        <h3>{t.contact.title}</h3>
         <ContactActions lead={lead} client={client} demo={demo} onConsent={onConsent} onOverride={onOverride} />
       </section>
 
       <section>
-        <h3>{ru.card.why}</h3>
+        <h3>{t.card.why}</h3>
         <ul>
           {lead.evidence.map((e, i) => (
-            <li key={i}>{evidenceText(e)}</li>
+            <li key={i}>{evidenceText(e, lang)}</li>
           ))}
         </ul>
       </section>
       <section>
-        <h3>{ru.card.scoreWhy}</h3>
+        <h3>{t.card.scoreWhy}</h3>
         <ul className="reasons">
           {lead.reasons.map((r) => (
             <li key={r.code}>
-              <span>{ru.score[r.code] ?? r.code}</span>
+              <span>{(t.score as Record<string, string>)[r.code] ?? r.code}</span>
               <span>{r.delta > 0 ? `+${r.delta}` : r.delta}</span>
             </li>
           ))}
@@ -172,35 +176,35 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave,
         {!demo && (
           <>
             <a className="button" href={googleMapsUrl(lead)} target="_blank" rel="noopener noreferrer">
-              {ru.card.google}
+              {t.card.google}
             </a>
             <button type="button" onClick={() => act('check', onCheck)} disabled={!checkable || !!busy} aria-describedby={checkable ? undefined : 'no-check'}>
-              {busy === 'check' ? ru.card.checking : ru.card.check}
+              {busy === 'check' ? t.card.checking : t.card.check}
             </button>
           </>
         )}
       </div>
       {!demo && !checkable && (
         <p id="no-check" className="muted small">
-          {ru.card.nothingToCheck}
+          {t.card.nothingToCheck}
         </p>
       )}
 
       <fieldset>
-        <legend>{ru.card.manual}</legend>
+        <legend>{t.card.manual}</legend>
         <label className="field">
-          {ru.card.siteUrl}
+          {t.card.siteUrl}
           <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={300} />
         </label>
         <div className="actions">
           {(['no_site', 'has_site', 'closed'] as const).map((mark) => (
             <button key={mark} type="button" aria-pressed={lead.mark?.mark === mark} disabled={!!busy} onClick={() => act(mark, () => onMark(mark, url))}>
-              {ru.marks[mark]}
+              {t.marks[mark]}
             </button>
           ))}
           {lead.mark && (
             <button type="button" className="link" disabled={!!busy} onClick={() => act('clear', () => onMark(null))}>
-              {ru.card.clearMark}
+              {t.card.clearMark}
             </button>
           )}
         </div>
@@ -208,7 +212,7 @@ export function LeadCard({ lead, demo, onClose, onMark, onCheck, client, onSave,
       <p className="error" role="alert">
         {error}
       </p>
-      <p className="muted small">{ru.card.law}</p>
+      <p className="muted small">{t.card.law}</p>
     </article>
   );
 }

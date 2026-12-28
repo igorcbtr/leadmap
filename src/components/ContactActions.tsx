@@ -3,11 +3,11 @@
 // Кнопки связи. Приложение ничего не отправляет само: только открывает почту или мессенджер.
 import { useState } from 'react';
 import { localDate, type Client, type Consent } from '@/lib/crm/model.ts';
-import { ru } from '@/lib/i18n/ru.ts';
+import { useI18n } from './i18n.tsx';
+import { formatDate } from '@/lib/i18n/index.ts';
 import { channels, gate, type Channel } from '@/lib/outreach/channels.ts';
 import { needsConsent, PLATFORM_NOTES, ruleFor } from '@/lib/outreach/rules.ts';
 import type { Lead } from '@/lib/types.ts';
-import { formatDate } from './Clients.tsx';
 
 interface Props {
   lead: Lead;
@@ -20,6 +20,7 @@ interface Props {
 }
 
 export function ContactActions({ lead, client, demo, onConsent, onOverride }: Props) {
+  const { t, lang } = useI18n();
   const [asking, setAsking] = useState<Channel | null>(null);
   const [date, setDate] = useState(() => localDate(new Date()));
   const [how, setHow] = useState('');
@@ -28,9 +29,9 @@ export function ContactActions({ lead, client, demo, onConsent, onOverride }: Pr
   const rule = ruleFor(lead.address.country);
   const list = channels(lead);
 
-  if (client?.doNotContact) return <p className="error">{ru.contact.blocked}</p>;
+  if (client?.doNotContact) return <p className="error">{t.contact.blocked}</p>;
 
-  const name = (c: Channel) => ru.contact.channels[c.kind];
+  const name = (c: Channel) => t.contact.channels[c.kind];
   const reset = () => {
     setAsking(null);
     setAgreed(false);
@@ -45,7 +46,7 @@ export function ContactActions({ lead, client, demo, onConsent, onOverride }: Pr
         className={className}
         onClick={() => {
           onClick?.();
-          setMessage(ru.contact.demoLink);
+          setMessage(t.contact.demoLink);
         }}
       >
         {label}
@@ -58,11 +59,11 @@ export function ContactActions({ lead, client, demo, onConsent, onOverride }: Pr
   }
 
   async function record() {
-    if (!date || !how.trim()) return setMessage(ru.contact.consentNeeded);
+    if (!date || !how.trim()) return setMessage(t.contact.consentNeeded);
     try {
       await onConsent({ date, how: how.trim() });
       setAsking(null);
-      setMessage(ru.crm.savedNow);
+      setMessage(t.crm.savedNow);
     } catch (e) {
       setMessage((e as Error).message);
     }
@@ -72,7 +73,7 @@ export function ContactActions({ lead, client, demo, onConsent, onOverride }: Pr
 
   return (
     <div className="contact-actions">
-      {list.length === 0 && <p className="muted small">{ru.contact.none}</p>}
+      {list.length === 0 && <p className="muted small">{t.contact.none}</p>}
       <div className="actions">
         {list.map((channel) =>
           gate(channel.kind, lead.address.country, client).state === 'open' ? (
@@ -94,15 +95,15 @@ export function ContactActions({ lead, client, demo, onConsent, onOverride }: Pr
       </div>
 
       {asking && current?.state === 'warn' && (
-        <div className="consent-warning" role="group" aria-label={ru.contact.warnTitle(name(asking), asking.to)}>
-          <strong>{ru.contact.warnTitle(name(asking), asking.to)}</strong>
+        <div className="consent-warning" role="group" aria-label={t.contact.warnTitle(name(asking), asking.to)}>
+          <strong>{t.contact.warnTitle(name(asking), asking.to)}</strong>
           {current.reasons.includes('law') && (
             <>
               <p>
-                {ru.contact.needConsent} {rule.note}
+                {t.contact.needConsent} {(t.rules as Record<string, string>)[rule.country] ?? t.rules.other}
               </p>
               <p className="muted small">
-                {ru.contact.checked(formatDate(rule.checkedAt), rule.verified === 'read')}{' '}
+                {t.contact.checked(formatDate(rule.checkedAt, lang), rule.verified === 'read')}{' '}
                 {rule.links.map((l) => (
                   <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">
                     {l.title}
@@ -113,39 +114,39 @@ export function ContactActions({ lead, client, demo, onConsent, onOverride }: Pr
           )}
           {current.reasons.includes('whatsapp') && (
             <p>
-              {PLATFORM_NOTES.whatsapp.note}{' '}
+              {t.platforms.whatsapp}{' '}
               <a href={PLATFORM_NOTES.whatsapp.url} target="_blank" rel="noopener noreferrer">
                 whatsappbusiness.com/policy
               </a>
             </p>
           )}
-          {asking.kind === 'telegram' && <p>{PLATFORM_NOTES.telegram.note}</p>}
-          <p className="muted small">{ru.contact.disclaimer}</p>
+          {asking.kind === 'telegram' && <p>{t.platforms.telegram}</p>}
+          <p className="muted small">{t.contact.disclaimer}</p>
           <label className="field">
-            {ru.contact.consentDate}
+            {t.contact.consentDate}
             <input type="date" value={date} max={localDate(new Date())} onChange={(e) => setDate(e.target.value)} />
           </label>
           <label className="field">
-            {ru.contact.consentHow}
-            <input value={how} onChange={(e) => setHow(e.target.value)} maxLength={300} placeholder={ru.contact.consentHowPlaceholder} />
+            {t.contact.consentHow}
+            <input value={how} onChange={(e) => setHow(e.target.value)} maxLength={300} placeholder={t.contact.consentHowPlaceholder} />
           </label>
           <button type="button" className="primary" onClick={record}>
-            {client ? ru.contact.record : ru.contact.saveAndRecord}
+            {client ? t.contact.record : t.contact.saveAndRecord}
           </button>
           <label className="check">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-            {ru.contact.understand}
+            {t.contact.understand}
           </label>
           <div className="actions">
             {agreed ? (
-              link(asking, ru.contact.openLink(name(asking)), '', () => void onOverride(asking.kind).catch(() => {}))
+              link(asking, t.contact.openLink(name(asking)), '', () => void onOverride(asking.kind).catch(() => {}))
             ) : (
               <button type="button" disabled>
-                {ru.contact.openLink(name(asking))}
+                {t.contact.openLink(name(asking))}
               </button>
             )}
             <button type="button" onClick={reset}>
-              {ru.contact.cancel}
+              {t.contact.cancel}
             </button>
           </div>
         </div>
@@ -153,15 +154,15 @@ export function ContactActions({ lead, client, demo, onConsent, onOverride }: Pr
 
       {client?.consent && (
         <p className="small">
-          {ru.contact.consentIs(formatDate(client.consent.date), client.consent.how)}{' '}
+          {t.contact.consentIs(formatDate(client.consent.date, lang), client.consent.how)}{' '}
           <button type="button" className="link" onClick={() => void onConsent(null).catch((e: Error) => setMessage(e.message))}>
-            {ru.contact.removeConsent}
+            {t.contact.removeConsent}
           </button>
         </p>
       )}
-      {rule.regime === 'optout' && <p className="muted small">{ru.contact.optoutNote}</p>}
-      {needsConsent(rule) && lead.phones.length > 0 && <p className="muted small">{ru.contact.callNote}</p>}
-      <p className="muted small">{ru.contact.nothingSent}</p>
+      {rule.regime === 'optout' && <p className="muted small">{t.contact.optoutNote}</p>}
+      {needsConsent(rule) && lead.phones.length > 0 && <p className="muted small">{t.contact.callNote}</p>}
+      <p className="muted small">{t.contact.nothingSent}</p>
       <p role="status" className="small">
         {message}
       </p>

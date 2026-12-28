@@ -4,7 +4,8 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { identityIndex } from '@/lib/crm/identity.ts';
 import { localDate, todayLists, type Client } from '@/lib/crm/model.ts';
-import { businesses, ru } from '@/lib/i18n/ru.ts';
+import { formatDateTime } from '@/lib/i18n/index.ts';
+import { LangToggle, useI18n } from './i18n.tsx';
 import { evaluate, strip } from '@/lib/leads/evaluate.ts';
 import { DEFAULT_FILTERS, filterLeads, type Filters } from '@/lib/leads/filter.ts';
 import { CHECK_LIMIT } from '@/lib/limits.ts';
@@ -45,6 +46,7 @@ interface Props {
 }
 
 export default function App({ demo, mapStyle, mapStyleDark }: Props) {
+  const { t, lang } = useI18n();
   const theme = useTheme();
   const search = useSearch();
   const { run, setLeads } = search;
@@ -158,7 +160,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
     setChecking(true);
     setNotice('');
     try {
-      setNotice(ru.results.checked(await check(checkableIds)));
+      setNotice(t.results.checked(await check(checkableIds)));
       setNow(Date.now());
     } catch (e) {
       setNotice((e as Error).message);
@@ -186,55 +188,60 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
   }
 
   const { snapshot, busy, starting } = search;
-  const when = snapshot?.fetchedAt ? new Date(snapshot.fetchedAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const when = snapshot?.fetchedAt ? formatDateTime(snapshot.fetchedAt, lang) : '';
   const osm = snapshot?.osm;
+  // Причины приходят кодами; в старом кэше мог остаться готовый текст.
+  const reasonText = (state: { reason: string; max?: number }) =>
+    (t.osmReason as Record<string, (max: number) => string>)[state.reason]?.(state.max ?? 0) ?? state.reason;
+  const areaName = !snapshot ? '' : snapshot.area.id === 'bbox' ? t.search.mapArea : (demo && t.demo.areas[snapshot.area.id]) || snapshot.area.name;
   const osmText =
     demo || !osm
       ? ''
       : osm.state === 'ok'
-        ? ru.results.osmOk(osm.matched, osm.added)
+        ? t.results.osmOk(osm.matched, osm.added)
         : osm.state === 'partial'
-          ? ru.results.osmPartial(osm.reason)
+          ? t.results.osmPartial(reasonText(osm))
           : osm.state === 'failed' || osm.state === 'skipped'
-            ? ru.results.osmFailed(osm.reason)
+            ? t.results.osmFailed(reasonText(osm))
             : '';
-  const phaseText = starting ? ru.phase.queued.split(':')[0] : busy && snapshot ? ru.phase[snapshot.phase as 'queued' | 'overture' | 'osm'] : '';
+  const phaseText = starting ? t.phase.queued.split(':')[0] : busy && snapshot ? t.phase[snapshot.phase as 'queued' | 'overture' | 'osm'] : '';
 
   return (
     <div className="app" data-view={view} data-screen={screen}>
       <a className="skip" href="#results">
-        {ru.results.title}
+        {t.results.title}
       </a>
       <header className="topbar">
         <h1>
           <Logo />
         </h1>
         <SearchBar demo={demo} onPick={(area) => newSearch({ areaId: area.id })} />
-        <nav className="nav" aria-label={ru.nav.label}>
+        <nav className="nav" aria-label={t.nav.label}>
           {(['search', 'clients', 'today'] as const).map((name) => (
             <button key={name} type="button" aria-current={screen === name ? 'page' : undefined} onClick={() => setScreen(name)}>
-              {ru.nav[name]}
+              {t.nav[name]}
               {name === 'today' && todo > 0 && <span className="count-badge">{todo}</span>}
             </button>
           ))}
         </nav>
         <div className="topbar-actions">
-          {demo && <span className="demo-badge">{ru.demoBadge}</span>}
+          {demo && <span className="demo-badge">{t.demo.badge}</span>}
+          <LangToggle />
           <ThemeToggle />
           {!demo && (
             <button type="button" onClick={logout}>
-              {ru.auth.logout}
+              {t.auth.logout}
             </button>
           )}
         </div>
       </header>
 
-      <div className="tabs" role="group" aria-label={ru.results.title}>
+      <div className="tabs" role="group" aria-label={t.results.title}>
         <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-          {ru.results.listView}
+          {t.results.listView}
         </button>
         <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>
-          {ru.results.mapView}
+          {t.results.mapView}
         </button>
       </div>
 
@@ -244,43 +251,43 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
           if (e.key === 'Escape' && selectedId) close();
         }}
       >
-        <section className="sidebar" id="results" aria-label={ru.results.title} tabIndex={-1}>
+        <section className="sidebar" id="results" aria-label={t.results.title} tabIndex={-1}>
           <div className="status-bar">
             {busy && (
               <div className="progress">
                 <div className="progress-text">
-                  <span role="status">{phaseText || ru.phase.overture}</span>
-                  {snapshot && !starting && <span aria-hidden="true">{ru.phase.seconds(Math.round(snapshot.elapsedMs / 1000))}</span>}
+                  <span role="status">{phaseText || t.phase.overture}</span>
+                  {snapshot && !starting && <span aria-hidden="true">{t.phase.seconds(Math.round(snapshot.elapsedMs / 1000))}</span>}
                 </div>
                 <div className="progress-bar" aria-hidden="true" />
                 <button type="button" onClick={search.cancel}>
-                  {ru.phase.cancel}
+                  {t.phase.cancel}
                 </button>
               </div>
             )}
             {snapshot?.phase === 'cancelled' && (
               <p className="muted" role="status">
-                {ru.phase.cancelled}
+                {t.phase.cancelled}
               </p>
             )}
             {search.error && (
               <p className="error" role="alert">
-                {search.error}
+                {search.error === 'overture' ? t.errors.overture : search.error}
               </p>
             )}
             {snapshot && (
               <>
                 <p className="count">
-                  <strong title={snapshot.area.name}>{snapshot.area.name.split(',')[0]}</strong>
-                  {(all.length > 0 || !busy) && <span role="status">{ru.results.shown(filtered.length, all.length)}</span>}
+                  <strong title={areaName}>{areaName.split(',')[0]}</strong>
+                  {(all.length > 0 || !busy) && <span role="status">{t.results.shown(filtered.length, all.length)}</span>}
                 </p>
                 {when && (
                   <p className="muted small">
-                    {(snapshot.fromCache ? ru.results.fromCache : ru.results.fetched)(when)}
-                    {snapshot.release ? `, ${ru.results.release(snapshot.release)}` : ''}{' '}
+                    {(snapshot.fromCache ? t.results.fromCache : t.results.fetched)(when)}
+                    {snapshot.release ? `, ${t.results.release(snapshot.release)}` : ''}{' '}
                     {!busy && (
                       <button type="button" className="link" onClick={() => void search.refresh()}>
-                        {ru.results.refresh}
+                        {t.results.refresh}
                       </button>
                     )}
                   </p>
@@ -296,10 +303,10 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
             <LeadList leads={filtered} selectedId={selectedId} onSelect={selectFromList} reveal={reveal} onVisible={setVisible} />
           ) : (
             <div className="empty">
-              <p>{all.length ? ru.results.emptyFilter : busy ? '' : snapshot?.phase === 'done' ? ru.results.emptyArea : ru.results.start}</p>
+              <p>{all.length ? t.results.emptyFilter : busy ? '' : snapshot?.phase === 'done' ? t.results.emptyArea : t.results.start}</p>
               {all.length > 0 && (
                 <button type="button" onClick={() => setFilters(DEFAULT_FILTERS)}>
-                  {ru.results.reset}
+                  {t.results.reset}
                 </button>
               )}
             </div>
@@ -308,7 +315,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
           {!demo && filtered.length > 0 && (
             <div className="list-footer">
               <button type="button" onClick={checkVisible} disabled={checking || !checkableIds.length}>
-                {checking ? ru.results.checking : ru.results.checkVisible(checkableIds.length)}
+                {checking ? t.results.checking : t.results.checkVisible(checkableIds.length)}
               </button>
               <span role="status" className="muted small">
                 {notice}
@@ -319,6 +326,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
 
         <div className="stage">
           <MapView
+            key={lang}
             styleUrl={theme === 'dark' ? mapStyleDark : mapStyle}
             dark={theme === 'dark'}
             leads={filtered}
@@ -357,7 +365,7 @@ export default function App({ demo, mapStyle, mapStyleDark }: Props) {
       )}
       {client && <ClientPanel key={client.id} crm={{ ...crm, remove: removeClient }} client={client} onClose={() => setOpenClient(null)} />}
       <p className="sr-only" role="status">
-        {!busy && snapshot ? businesses(filtered.length) : ''}
+        {!busy && snapshot ? t.businesses(filtered.length) : ''}
       </p>
     </div>
   );

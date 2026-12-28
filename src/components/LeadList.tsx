@@ -2,7 +2,7 @@
 
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useRef, useState } from 'react';
-import { ru } from '@/lib/i18n/ru.ts';
+import { useI18n } from './i18n.tsx';
 import { categoryLabel } from '@/lib/leads/categories.ts';
 import type { Lead } from '@/lib/types.ts';
 import { StatusBadge } from './status.tsx';
@@ -19,6 +19,7 @@ interface Props {
 }
 
 export function LeadList({ leads, selectedId, onSelect, reveal, onVisible }: Props) {
+  const { t, lang } = useI18n();
   const parent = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const wantsFocus = useRef(false);
@@ -72,7 +73,7 @@ export function LeadList({ leads, selectedId, onSelect, reveal, onVisible }: Pro
 
   return (
     <div className="list" ref={parent}>
-      <ul aria-label={ru.results.title} style={{ height: virtualizer.getTotalSize() }} onKeyDown={onKeyDown}>
+      <ul aria-label={t.results.title} style={{ height: virtualizer.getTotalSize() }} onKeyDown={onKeyDown}>
         {items.map((item) => {
           const lead = leads[item.index];
           const selected = lead.id === selectedId;
@@ -89,16 +90,16 @@ export function LeadList({ leads, selectedId, onSelect, reveal, onVisible }: Pro
               >
                 <span className="row-top">
                   <span className="row-name">{lead.name}</span>
-                  <span className="score" aria-label={`${ru.card.score}: ${ru.card.scoreOf(lead.score)}`}>
+                  <span className="score" aria-label={`${t.card.score}: ${t.card.scoreOf(lead.score)}`}>
                     {lead.score}
                   </span>
                 </span>
                 <span className="row-sub">
-                  {[categoryLabel(lead.category, lead.basicCategory, lead.categoryGroup), lead.address.street].filter(Boolean).join(' · ')}
+                  {[categoryLabel(lead.category, lead.basicCategory, lead.categoryGroup, lang), lead.address.street].filter(Boolean).join(' · ')}
                 </span>
                 <span className="row-bottom">
                   <StatusBadge status={lead.status} />
-                  <span className="muted">{[lead.phones.length ? ru.card.phone.toLowerCase() : '', lead.emails.length ? ru.card.email.toLowerCase() : ''].filter(Boolean).join(', ')}</span>
+                  <span className="muted">{[lead.phones.length ? t.card.phone.toLowerCase() : '', lead.emails.length ? t.card.email.toLowerCase() : ''].filter(Boolean).join(', ')}</span>
                 </span>
               </button>
             </li>

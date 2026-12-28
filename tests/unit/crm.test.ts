@@ -168,12 +168,12 @@ describe('CSV', () => {
   it('кавычки удваиваются, есть BOM, разделитель «;»', () => {
     expect(csvCell('a "b"; c')).toBe('"a ""b""; c"');
     const client = applyPatch(createClient(lead({ name: '=HYPERLINK("x")', phones: [contact('+373 22 1')] }), 'c', NOW), { notes: 'Привет' }, NOW);
-    const csv = toCsv([client]);
+    const csv = toCsv([client], 'ru');
     expect(csv.startsWith('\ufeff"Название";')).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain(`"'+373 22 1"`);
     expect(csv).toContain('"Привет"');
-    expect(toCsv([]).split('\r\n')).toHaveLength(2);
+    expect(toCsv([], 'ru').split('\r\n')).toHaveLength(2);
   });
 });
 

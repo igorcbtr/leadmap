@@ -1,4 +1,6 @@
-import { ru } from '@/lib/i18n/ru.ts';
+'use client';
+
+import { useI18n } from './i18n.tsx';
 import type { SiteStatus } from '@/lib/types.ts';
 
 // Цвета точек на карте и меток в списке. Значение дублируется текстом, цвет не единственный признак.
@@ -12,10 +14,11 @@ export const STATUS_COLORS: Record<SiteStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: SiteStatus }) {
+  const { t } = useI18n();
   return (
     <span className="badge">
       <span className="dot" style={{ background: STATUS_COLORS[status] }} aria-hidden="true" />
-      {ru.status[status]}
+      {t.status[status]}
     </span>
   );
 }

@@ -1,13 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ru } from '@/lib/i18n/ru.ts';
+import { useI18n } from './i18n.tsx';
 import type { Area } from '@/lib/types.ts';
 import { api } from './api.ts';
 import { useReady } from './useReady.ts';
 
 /** Поиск места только по нажатию «Найти»: подсказок при наборе нет, этого требуют правила Nominatim. */
 export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area) => void }) {
+  const { t } = useI18n();
   const [choices, setChoices] = useState<Area[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,7 @@ export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area
     setMessage('');
     try {
       const { areas } = await api<{ areas: Area[] }>('/api/geocode', { body: { query } });
-      if (!areas.length) setMessage(ru.search.nothing);
+      if (!areas.length) setMessage(t.search.nothing);
       // Вокзал или остановку вместо района сами не выбираем: пусть пользователь решит.
       else if (areas.length === 1 && !areas[0].transport) pick(areas[0]);
       else setChoices(areas);
@@ -53,36 +54,36 @@ export function SearchBar({ demo, onPick }: { demo: boolean; onPick: (area: Area
     >
       <form role="search" method="post" onSubmit={submit}>
         <label htmlFor="place" className="sr-only">
-          {ru.search.label}
+          {t.search.label}
         </label>
         <input
           id="place"
           ref={input}
-          placeholder={demo ? ru.search.demoPlaceholder : ru.search.placeholder}
+          placeholder={demo ? t.search.demoPlaceholder : t.search.placeholder}
           autoComplete="off"
           enterKeyHint="search"
           maxLength={200}
         />
         <button className="primary" disabled={!ready || busy}>
-          {ru.search.submit}
+          {t.search.submit}
         </button>
       </form>
       <div role="status" className={busy || message ? 'popover' : 'sr-only'}>
-        {busy ? ru.search.searching : message}
+        {busy ? t.search.searching : message}
       </div>
       {choices.length > 0 && (
         <div className="popover">
-          <p id="choose">{ru.search.choose}</p>
+          <p id="choose">{t.search.choose}</p>
           <ul aria-labelledby="choose">
             {choices.map((area, i) => (
               <li key={area.id}>
                 <button type="button" autoFocus={i === 0} onClick={() => pick(area)}>
-                  {area.name}
+                  {(demo && t.demo.areas[area.id]) || area.name}
                 </button>
               </li>
             ))}
           </ul>
-          {!demo && <p className="muted small">{ru.search.attribution}</p>}
+          {!demo && <p className="muted small">{t.search.attribution}</p>}
         </div>
       )}
     </div>

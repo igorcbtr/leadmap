@@ -2,7 +2,7 @@
 
 import { useImperativeHandle, useState, type Ref } from 'react';
 import type { Client } from '@/lib/crm/model.ts';
-import { ru } from '@/lib/i18n/ru.ts';
+import { useI18n } from './i18n.tsx';
 import { defaultLang } from '@/lib/outreach/templates.ts';
 import { LANGS, type Lang } from '@/lib/outreach/types.ts';
 import { renderSite, siteFileName } from '@/lib/site/render.ts';
@@ -11,6 +11,7 @@ import type { Flush } from './flush.ts';
 import type { Crm } from './useCrm.ts';
 
 export function SiteEditor({ crm, client, ref }: { crm: Crm; client: Client; ref?: Ref<Flush> }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<SiteDraft | null>(client.draft);
   // Черновик мог прийти с сервера уже после открытия окна: берём его, если здесь ничего не набрано.
   const stored = JSON.stringify(client.draft);
@@ -30,12 +31,12 @@ export function SiteEditor({ crm, client, ref }: { crm: Crm; client: Client; ref
     if (!next || JSON.stringify(next) === JSON.stringify(client.draft)) return true;
     const parsed = siteDraft.safeParse(next);
     if (!parsed.success) {
-      setMessage(ru.site.invalid);
+      setMessage(t.site.invalid);
       return false;
     }
     try {
       await crm.patch(client.id, { draft: parsed.data });
-      setMessage(ru.crm.savedNow);
+      setMessage(t.crm.savedNow);
       return true;
     } catch (e) {
       setMessage((e as Error).message);
@@ -75,7 +76,7 @@ export function SiteEditor({ crm, client, ref }: { crm: Crm; client: Client; ref
 
   function download() {
     const parsed = siteDraft.safeParse(draft);
-    if (!parsed.success) return setMessage(ru.site.invalid);
+    if (!parsed.success) return setMessage(t.site.invalid);
     void save();
     const url = URL.createObjectURL(new Blob([renderSite(parsed.data, client.lead)], { type: 'text/html;charset=utf-8' }));
     const a = document.createElement('a');
@@ -92,11 +93,11 @@ export function SiteEditor({ crm, client, ref }: { crm: Crm; client: Client; ref
     <div className="texts">
       <div className="pair">
         <label className="field">
-          {ru.site.lang}
+          {t.site.lang}
           <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
             {LANGS.map((l) => (
               <option key={l} value={l}>
-                {ru.texts.langs[l]}
+                {t.texts.langs[l]}
               </option>
             ))}
           </select>
@@ -104,20 +105,20 @@ export function SiteEditor({ crm, client, ref }: { crm: Crm; client: Client; ref
       </div>
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => make(false)}>
-          {draft ? ru.site.again : ru.site.template}
+          {draft ? t.site.again : t.site.template}
         </button>
         {crm.ai?.available && (
           <button type="button" disabled={busy} onClick={() => make(true)}>
-            {busy ? ru.texts.writing : ru.site.ai}
+            {busy ? t.texts.writing : t.site.ai}
           </button>
         )}
         {client.prevDraft && (
           <button type="button" disabled={busy} onClick={restore}>
-            {ru.site.restore}
+            {t.site.restore}
           </button>
         )}
       </div>
-      <p className="muted small">{draft ? ru.site.againHint : ru.site.hint}</p>
+      <p className="muted small">{draft ? t.site.againHint : t.site.hint}</p>
       <p role="status" className="small">
         {message}
       </p>
@@ -125,81 +126,81 @@ export function SiteEditor({ crm, client, ref }: { crm: Crm; client: Client; ref
       {draft && (
         <>
           <p className="small">
-            <strong>{draft.source === 'gemini' ? ru.site.byAi : ru.texts.byTemplate}</strong>
+            <strong>{draft.source === 'gemini' ? t.site.byAi : t.texts.byTemplate}</strong>
           </p>
           <fieldset disabled={busy} onBlur={() => void save()}>
-            <legend>{ru.site.design}</legend>
+            <legend>{t.site.design}</legend>
             <div className="filter-row">
-              {SITE_TEMPLATES.map((t) => (
-                <label key={t} className="check">
+              {SITE_TEMPLATES.map((design) => (
+                <label key={design} className="check">
                   <input
                     type="radio"
                     name="site-template"
-                    checked={draft.template === t}
+                    checked={draft.template === design}
                     onChange={() => {
-                      edit({ template: t });
-                      void save({ ...draft, template: t });
+                      edit({ template: design });
+                      void save({ ...draft, template: design });
                     }}
                   />
-                  {ru.site.templates[t]}
+                  {t.site.templates[design]}
                 </label>
               ))}
             </div>
           </fieldset>
           <fieldset className="site-fields" disabled={busy} onBlur={() => void save()}>
-            <legend>{ru.site.textsTitle}</legend>
+            <legend>{t.site.textsTitle}</legend>
             <label className="field">
-              {ru.site.headline}
+              {t.site.headline}
               <input value={draft.headline} maxLength={90} onChange={(e) => edit({ headline: e.target.value })} />
             </label>
             <label className="field">
-              {ru.site.subheadline}
+              {t.site.subheadline}
               <input value={draft.subheadline} maxLength={200} onChange={(e) => edit({ subheadline: e.target.value })} />
             </label>
             <label className="field">
-              {ru.site.about}
+              {t.site.about}
               <textarea value={draft.about} maxLength={900} rows={3} onChange={(e) => edit({ about: e.target.value })} />
             </label>
             {draft.services.map((service, i) => (
               <div key={i} className="service">
                 <label className="field">
-                  {ru.site.sectionTitle(i + 1)}
+                  {t.site.sectionTitle(i + 1)}
                   <input value={service.title} maxLength={60} onChange={(e) => editService(i, { title: e.target.value })} />
                 </label>
                 <label className="field">
-                  {ru.site.sectionText(i + 1)}
+                  {t.site.sectionText(i + 1)}
                   <textarea value={service.text} maxLength={240} rows={2} onChange={(e) => editService(i, { text: e.target.value })} />
                 </label>
                 <button type="button" className="link" onClick={() => edit({ services: draft.services.filter((_, n) => n !== i) })}>
-                  {ru.site.removeSection(i + 1)}
+                  {t.site.removeSection(i + 1)}
                 </button>
               </div>
             ))}
             {draft.services.length < 6 && (
-              <button type="button" onClick={() => edit({ services: [...draft.services, { title: ru.site.newSection, text: '' }] })}>
-                {ru.site.addSection}
+              <button type="button" onClick={() => edit({ services: [...draft.services, { title: t.site.newSection, text: '' }] })}>
+                {t.site.addSection}
               </button>
             )}
             <label className="field">
-              {ru.site.cta}
+              {t.site.cta}
               <input value={draft.cta} maxLength={40} onChange={(e) => edit({ cta: e.target.value })} />
             </label>
           </fieldset>
 
           <div className="actions">
             <button type="button" disabled={busy} onClick={() => void save()}>
-              {ru.site.save}
+              {t.site.save}
             </button>
             <button type="button" className="primary" onClick={download}>
-              {ru.site.export}
+              {t.site.export}
             </button>
           </div>
-          <div className="actions" role="group" aria-label={ru.site.previewSize}>
+          <div className="actions" role="group" aria-label={t.site.previewSize}>
             <button type="button" aria-pressed={narrow} onClick={() => setNarrow(true)}>
-              {ru.site.phone}
+              {t.site.phone}
             </button>
             <button type="button" aria-pressed={!narrow} onClick={() => setNarrow(false)}>
-              {ru.site.computer}
+              {t.site.computer}
             </button>
           </div>
           <Preview html={renderSite(draft, client.lead)} narrow={narrow} />
@@ -213,6 +214,7 @@ const DESKTOP = 1200;
 
 /** Изолированный предпросмотр: пустой sandbox. «Компьютер» это страница 1200 px, уменьшенная до ширины окна. */
 function Preview({ html, narrow }: { html: string; narrow: boolean }) {
+  const { t } = useI18n();
   const [width, setWidth] = useState(0);
   const measure = (el: HTMLDivElement | null) => {
     if (!el) return;
@@ -224,7 +226,7 @@ function Preview({ html, narrow }: { html: string; narrow: boolean }) {
   return (
     <div ref={measure} className={narrow ? 'preview narrow' : 'preview'}>
       <iframe
-        title={ru.site.preview}
+        title={t.site.preview}
         sandbox=""
         srcDoc={html}
         style={narrow ? undefined : { width: DESKTOP, height: 560 / scale, transform: `scale(${scale})` }}

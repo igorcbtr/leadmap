@@ -60,7 +60,7 @@ describe('черновик сайта', () => {
   });
   it('без ключа черновик из шаблона, выбранное оформление сохраняется', async () => {
     const writer = createWriter({ apiKey: '', model: 'm', repo: createRepo(openDatabase(':memory:')) });
-    const { draft, notice } = await generateDraft(writer, { lead: business, lang: 'ro', settings: DEFAULT_SETTINGS, useAi: true, template: 'split' });
+    const { draft, notice } = await generateDraft(writer, { lead: business, lang: 'ro', settings: DEFAULT_SETTINGS, useAi: true, ui: 'ru', template: 'split' });
     expect([draft.source, draft.template, draft.lang]).toEqual(['template', 'split', 'ro']);
     expect(notice).toMatch(/Ключ/);
   });
@@ -69,7 +69,7 @@ describe('черновик сайта', () => {
     ['обычный текст', 'Рады видеть вас', 'gemini'],
   ])('ответ модели (%s)', async (_name, about, source) => {
     const writer = { write: async () => ({ ok: true, data: { headline: 'Салон', subheadline: '', about, services: [], cta: 'Позвонить' } }) };
-    const result = await generateDraft(writer as never, { lead: business, lang: 'ru', settings: DEFAULT_SETTINGS, useAi: true });
+    const result = await generateDraft(writer as never, { lead: business, lang: 'ru', settings: DEFAULT_SETTINGS, useAi: true, ui: 'ru' });
     expect(result.draft.source).toBe(source);
   });
   it('имя файла только из латиницы и цифр', () => {

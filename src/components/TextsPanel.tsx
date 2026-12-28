@@ -2,7 +2,7 @@
 
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { textKey, type Client, type TextEntry, type TextRef } from '@/lib/crm/model.ts';
-import { ru } from '@/lib/i18n/ru.ts';
+import { useI18n } from './i18n.tsx';
 import { renderFlyer } from '@/lib/outreach/flyer.ts';
 import { defaultLang } from '@/lib/outreach/templates.ts';
 import { LANGS, TEXT_KINDS, type Lang, type TextKind } from '@/lib/outreach/types.ts';
@@ -10,6 +10,7 @@ import type { Flush } from './flush.ts';
 import type { Crm } from './useCrm.ts';
 
 export function TextsPanel({ crm, client, ref }: { crm: Crm; client: Client; ref?: Ref<Flush> }) {
+  const { t } = useI18n();
   const [shown, setShown] = useState<TextRef>(() => client.lastText ?? { kind: 'message', lang: defaultLang(client.lead.address.country) });
   /** Набранное, но ещё не сохранённое. */
   const [edits, setEdits] = useState<Record<string, { headline: string; body: string }>>({});
@@ -73,9 +74,9 @@ export function TextsPanel({ crm, client, ref }: { crm: Crm; client: Client; ref
   async function copy() {
     try {
       await navigator.clipboard.writeText(`${text!.headline}\n\n${text!.body}`);
-      setMessage(ru.texts.copied);
+      setMessage(t.texts.copied);
     } catch {
-      setMessage(ru.texts.copyFailed);
+      setMessage(t.texts.copyFailed);
     }
   }
 
@@ -83,21 +84,21 @@ export function TextsPanel({ crm, client, ref }: { crm: Crm; client: Client; ref
     <div className="texts">
       <div className="pair">
         <label className="field">
-          {ru.texts.kind}
+          {t.texts.kind}
           <select value={shown.kind} disabled={busy} onChange={(e) => show({ kind: e.target.value as TextKind })}>
             {TEXT_KINDS.map((k) => (
               <option key={k} value={k}>
-                {ru.texts.kinds[k]}
+                {t.texts.kinds[k]}
               </option>
             ))}
           </select>
         </label>
         <label className="field">
-          {ru.texts.lang}
+          {t.texts.lang}
           <select value={shown.lang} disabled={busy} onChange={(e) => show({ lang: e.target.value as Lang })}>
             {LANGS.map((l) => (
               <option key={l} value={l}>
-                {ru.texts.langs[l]}
+                {t.texts.langs[l]}
               </option>
             ))}
           </select>
@@ -105,21 +106,21 @@ export function TextsPanel({ crm, client, ref }: { crm: Crm; client: Client; ref
       </div>
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => make(false)}>
-          {ru.texts.template}
+          {t.texts.template}
         </button>
         {crm.ai?.available && (
           <button type="button" className="primary" disabled={busy} onClick={() => make(true)}>
-            {busy ? ru.texts.writing : ru.texts.ai}
+            {busy ? t.texts.writing : t.texts.ai}
           </button>
         )}
         {saved?.prev && (
           <button type="button" disabled={busy} onClick={restore}>
-            {ru.texts.restore}
+            {t.texts.restore}
           </button>
         )}
       </div>
-      <p className="muted small">{crm.demo ? ru.texts.demo : crm.ai?.available ? ru.texts.privacy : ru.texts.noKey}</p>
-      {!sender.phone && !sender.email && !sender.link && <p className="muted small">{ru.texts.noContacts}</p>}
+      <p className="muted small">{crm.demo ? t.texts.demo : crm.ai?.available ? t.texts.privacy : t.texts.noKey}</p>
+      {!sender.phone && !sender.email && !sender.link && <p className="muted small">{t.texts.noContacts}</p>}
       <p role="status" className="small">
         {message}
       </p>
@@ -127,29 +128,29 @@ export function TextsPanel({ crm, client, ref }: { crm: Crm; client: Client; ref
       {text && (
         <>
           <p className="small" role="status">
-            <strong>{text.source === 'gemini' ? ru.texts.byAi(crm.ai?.model ?? '') : ru.texts.byTemplate}</strong> {notice}
+            <strong>{text.source === 'gemini' ? t.texts.byAi(crm.ai?.model ?? '') : t.texts.byTemplate}</strong> {notice}
           </p>
           <label className="field">
-            {ru.texts.headline}
+            {t.texts.headline}
             <input value={text.headline} maxLength={200} disabled={busy} onChange={(e) => edit({ headline: e.target.value })} onBlur={() => void save()} />
           </label>
           <label className="field">
-            {ru.texts.body}
+            {t.texts.body}
             <textarea value={text.body} maxLength={6000} disabled={busy} onChange={(e) => edit({ body: e.target.value })} onBlur={() => void save()} rows={10} />
           </label>
           <div className="actions">
             <button type="button" onClick={copy}>
-              {ru.texts.copy}
+              {t.texts.copy}
             </button>
             {shown.kind === 'flyer' && (
               <button type="button" onClick={() => frame.current?.contentWindow?.print()}>
-                {ru.texts.print}
+                {t.texts.print}
               </button>
             )}
           </div>
           {shown.kind === 'flyer' && (
             // Без allow-scripts: нужен только доступ, чтобы открыть окно печати.
-            <iframe ref={frame} className="flyer" title={ru.texts.preview} sandbox="allow-same-origin allow-modals" srcDoc={renderFlyer(text, sender, shown.lang)} />
+            <iframe ref={frame} className="flyer" title={t.texts.preview} sandbox="allow-same-origin allow-modals" srcDoc={renderFlyer(text, sender, shown.lang)} />
           )}
         </>
       )}

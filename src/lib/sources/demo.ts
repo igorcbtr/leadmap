@@ -96,7 +96,7 @@ const ROWS: [string, string, string, Kind][] = [
 const STREETS = ['ул. Тополиная', 'str. Teiului', 'ул. Каштановая', 'str. Izvoarelor', 'ул. Вишнёвая', 'str. Florilor'];
 
 export const DEMO_PLACES: Place[] = ROWS.map(([name, category, group, kind], i) => {
-  const contact = (value: string): Contact => ({ value, source: 'демо' });
+  const contact = (value: string): Contact => ({ value, source: 'demo' });
   const n = String(i + 1).padStart(2, '0');
   const slug = `demo-${n}`;
   // Ровная, но не регулярная раскладка по городу (низкодискрепантная последовательность).
@@ -118,7 +118,7 @@ export const DEMO_PLACES: Place[] = ROWS.map(([name, category, group, kind], i) 
       i % 3 === 0
         ? [contact(`${slug}@example.com`)]
         : kind === 'site'
-          ? [contact(`office@${slug}.example`)]
+          ? [contact(`office.${slug}@example.com`)]
           : [],
     websites:
       kind === 'site' || kind === 'broken'
@@ -130,7 +130,7 @@ export const DEMO_PLACES: Place[] = ROWS.map(([name, category, group, kind], i) 
     brand: null,
     confidence: 0.62 + ((i * 37) % 38) / 100,
     operatingStatus: null,
-    sources: ['демо'],
+    sources: ['demo'],
     osmId: kind === 'likely' ? `demo-osm-${n}` : null,
   };
 });
@@ -161,7 +161,7 @@ export function demoSearch(searchArea: Area): SearchSnapshot {
     release: null,
     fetchedAt: null,
     fromCache: false,
-    osm: { state: 'skipped', reason: '' },
+    osm: { state: 'skipped', reason: 'off' },
     error: null,
     leads,
   };

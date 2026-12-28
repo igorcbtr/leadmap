@@ -72,7 +72,7 @@ describe('поиск', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const result = await setup({ overture: { places: async () => Promise.reject(new Error('S3')) } }).search();
     expect(result).toMatchObject({ phase: 'error', total: 0 });
-    expect(result.error).toContain('Overture');
+    expect(result.error).toBe('overture');
   });
   it('отмена прерывает долгий запрос', async () => {
     const hang: PlaceSource['places'] = (_b, _r, _c, signal) =>

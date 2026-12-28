@@ -1,3 +1,4 @@
+import { UI_LANGS } from '../i18n/lang.ts';
 import type { HiddenReason, Lead, SiteStatus } from '../types.ts';
 import { categoryLabel } from './categories.ts';
 
@@ -43,7 +44,7 @@ export function filterLeads(leads: Lead[], filters: Filters): Lead[] {
       (kind !== 'c:' || categoryKey(lead) === value) &&
       (!text ||
         fold(
-          [lead.name, ...lead.altNames, lead.address.street, lead.address.locality, categoryLabel(lead.category, lead.basicCategory, lead.categoryGroup)]
+          [lead.name, ...lead.altNames, lead.address.street, lead.address.locality, ...UI_LANGS.map((lang) => categoryLabel(lead.category, lead.basicCategory, lead.categoryGroup, lang))]
             .filter(Boolean)
             .join(' '),
         ).includes(text)),

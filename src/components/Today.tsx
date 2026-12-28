@@ -1,23 +1,24 @@
 'use client';
 
 import { localDate, notifyBy, todayLists, type Client } from '@/lib/crm/model.ts';
-import { ru } from '@/lib/i18n/ru.ts';
-import { formatDate } from './Clients.tsx';
+import { useI18n } from './i18n.tsx';
+import { formatDate } from '@/lib/i18n/index.ts';
 
 export function Today({ clients, onOpen }: { clients: Client[]; onOpen: (id: string) => void }) {
+  const { t, lang } = useI18n();
   const lists = todayLists(clients, localDate(new Date()));
   const sections = [
-    { id: 'overdue', title: ru.today.overdue, items: lists.overdue, note: (c: Client) => `${formatDate(c.nextDate!)} ${c.nextText}` },
-    { id: 'today', title: ru.today.today, items: lists.today, note: (c: Client) => c.nextText },
-    { id: 'notify', title: ru.today.notify, items: lists.notify, note: (c: Client) => ru.today.due(formatDate(notifyBy(c.createdAt))) },
+    { id: 'overdue', title: t.today.overdue, items: lists.overdue, note: (c: Client) => `${formatDate(c.nextDate!, lang)} ${c.nextText}` },
+    { id: 'today', title: t.today.today, items: lists.today, note: (c: Client) => c.nextText },
+    { id: 'notify', title: t.today.notify, items: lists.notify, note: (c: Client) => t.today.due(formatDate(notifyBy(c.createdAt), lang)) },
   ].filter((s) => s.items.length);
 
   return (
     <section className="screen" aria-labelledby="today-title">
       <header className="screen-head">
-        <h2 id="today-title">{ru.today.title}</h2>
+        <h2 id="today-title">{t.today.title}</h2>
       </header>
-      {sections.length === 0 && <p className="muted">{ru.today.empty}</p>}
+      {sections.length === 0 && <p className="muted">{t.today.empty}</p>}
       {sections.map((section) => (
         <section key={section.id} className={`todo ${section.id}`} aria-label={section.title}>
           <h3>
@@ -30,7 +31,7 @@ export function Today({ clients, onOpen }: { clients: Client[]; onOpen: (id: str
                   {client.lead.name}
                 </button>
                 <span className="small">{section.note(client)}</span>
-                <span className="muted small">{ru.crm.stages[client.stage]}</span>
+                <span className="muted small">{t.crm.stages[client.stage]}</span>
               </li>
             ))}
           </ul>

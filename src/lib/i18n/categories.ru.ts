@@ -1,6 +1,6 @@
 // Подписи категорий Overture и OSM.
 
-export const CATEGORY_GROUPS: Record<string, string> = {
+export const CATEGORY_GROUPS = {
   food_and_drink: 'Еда и напитки',
   shopping: 'Магазины',
   services_and_business: 'Услуги и компании',
@@ -14,9 +14,9 @@ export const CATEGORY_GROUPS: Record<string, string> = {
   community_and_government: 'Общество и госучреждения',
   cultural_and_historic: 'Культура и религия',
   geographic_entities: 'Природные объекты',
-};
+} satisfies Record<string, string>;
 
-export const CATEGORY_LABELS: Record<string, string> = {
+export const CATEGORY_LABELS = {
   beauty_salon: 'Салон красоты',
   personal_or_beauty_service: 'Услуги красоты',
   hair_salon: 'Парикмахерская',
@@ -376,4 +376,4 @@ export const CATEGORY_LABELS: Record<string, string> = {
   train_station: 'Вокзал',
   condominium: 'Жилой комплекс',
   farmers_market: 'Рынок',
-};
+} satisfies Record<string, string>;

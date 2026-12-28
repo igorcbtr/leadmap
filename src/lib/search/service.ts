@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { withoutSuppressed } from '../crm/fingerprint.ts';
 import type { Repo } from '../db/repo.ts';
 import { bboxAreaKm2, inGeometry } from '../geo.ts';
-import { ru } from '../i18n/ru.ts';
 import { dedupe, matchOsm } from '../leads/dedupe.ts';
 import { evaluateAll, strip } from '../leads/evaluate.ts';
 import { FAILURE_MS } from '../sources/osm.ts';
@@ -95,14 +94,14 @@ export function createSearchService(options: SearchOptions) {
     force: boolean,
     onMerged: (places: Place[]) => void,
   ): Promise<OsmState> {
-    if (!options.osm) return { state: 'skipped', reason: ru.errors.osmOff };
+    if (!options.osm) return { state: 'skipped', reason: 'off' };
     if (bboxAreaKm2(job.snapshot.area.bbox) > options.osmMaxAreaKm2) {
-      return { state: 'skipped', reason: ru.errors.osmTooLarge(options.osmMaxAreaKm2) };
+      return { state: 'skipped', reason: 'tooLarge', max: options.osmMaxAreaKm2 };
     }
     job.snapshot.phase = 'osm';
     try {
       const result = await options.osm(job.snapshot.area.bbox, job.controller.signal, force);
-      const reason = result.reason === 'down' ? ru.errors.osmDown : ru.errors.osmBusy;
+      const reason = result.reason === 'down' ? 'down' : 'busy';
       if (result.failed >= result.total) return { state: 'failed', reason };
       const merged = matchOsm(base, result.places.filter(inside));
       publish(job, merged.places);
@@ -112,7 +111,7 @@ export function createSearchService(options: SearchOptions) {
     } catch (error) {
       job.controller.signal.throwIfAborted();
       console.error('OSM:', error);
-      return { state: 'failed', reason: ru.errors.osmDown };
+      return { state: 'failed', reason: 'down' };
     }
   }
 
@@ -148,7 +147,8 @@ export function createSearchService(options: SearchOptions) {
       else {
         console.error('Search:', error);
         phase = 'error';
-        job.snapshot.error = ru.errors.overture;
+        // Код, а не текст: снимок видят окна на разных языках.
+        job.snapshot.error = 'overture';
       }
     }
     job.snapshot.phase = phase;
