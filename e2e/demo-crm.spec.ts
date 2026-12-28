@@ -103,6 +103,20 @@ test('«не связываться» блокирует связь, текст�
   await expect(card(page).getByRole('button', { name: /^(Почта|WhatsApp|Telegram):/ })).toHaveCount(0);
 });
 
+for (const width of [1440, 375]) {
+  test(`флажки и переключатели обычного размера, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await saveAndOpen(page);
+    await panel(page).getByRole('button', { name: 'Сделать черновик по шаблону' }).click();
+    const controls = panel(page).locator('input[type=radio], input[type=checkbox]');
+    await expect(panel(page).getByRole('radio', { name: 'Две колонки' })).toBeVisible();
+    for (const control of await controls.all()) {
+      const box = (await control.boundingBox())!;
+      expect(Math.max(box.width, box.height)).toBeLessThanOrEqual(24);
+    }
+  });
+}
+
 test('текст по шаблону и листовка с QR', async ({ page, external }) => {
   await saveAndOpen(page);
   await panel(page).getByRole('combobox', { name: 'Язык', exact: true }).selectOption('ru');
