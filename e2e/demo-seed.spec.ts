@@ -55,7 +55,10 @@ test('«Сбросить демо» возвращает примеры посл
 
   const intro = page.getByRole('complementary');
   await intro.getByRole('button', { name: 'Сбросить демо' }).click();
-  await intro.getByRole('button', { name: 'Да, сбросить' }).click();
+  // Сброс перезагружает страницу: без ожидания нажатие ушло бы ещё на старую.
+  await Promise.all([page.waitForEvent('load'), intro.getByRole('button', { name: 'Да, сбросить' }).click()]);
+  // Подсказка появляется только после того, как новая страница ожила.
+  await expect(intro).toBeVisible();
   await section(page, 'Клиенты');
   await expect(column(page, 'Новый').locator('button[data-client]')).toHaveCount(1);
   await expect(column(page, 'Отказ').locator('button[data-client]')).toHaveCount(1);
